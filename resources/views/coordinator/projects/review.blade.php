@@ -104,6 +104,7 @@
                                 'late_submission'  => 'ส่งงานล่าช้า',
                                 'passed'          => 'ผ่าน',
                                 'failed'          => 'ไม่ผ่าน',
+                                'withdrawn'       => 'ยุติ',
                             ];
                         @endphp
                         @foreach($statuses as $status)
@@ -171,6 +172,7 @@
                             'late_submission'  => 'warning',
                             'passed'          => 'success',
                             'failed'          => 'danger',
+                            'withdrawn'       => 'secondary',
                         ];
                     @endphp
                     @forelse($projects as $project)
@@ -179,7 +181,7 @@
                                 {{ ($projects->currentPage() - 1) * $projects->perPage() + $loop->iteration }}
                             </td>
                             <td>
-                                <span class="fw-bold text-primary">{{ $project->project_code ?? '-' }}</span>
+                                <span class="fw-bold text-primary">{{ $project->display_project_code ?? '-' }}</span>
                             </td>
                             <td>{{ $project->project_name ?? '-' }}</td>
                             <td>
@@ -193,11 +195,11 @@
                                 @endif
                             </td>
                             <td>
-                                @if($isCoordinator)
+                                @if($isCoordinator && $project->status_project !== 'withdrawn')
                                     <form action="{{ route('coordinator.projects.update-review', $project->project_id) }}" method="POST">
                                         @csrf @method('PUT')
                                         <select name="status_project" class="form-select form-select-status" onchange="this.form.submit()">
-                                            @foreach($statuses as $status)
+                                            @foreach(array_diff($statuses, ['withdrawn']) as $status)
                                                 <option value="{{ $status }}" {{ $project->status_project === $status ? 'selected' : '' }}>
                                                     {{ $statusLabels[$status] ?? ucfirst(str_replace('_', ' ', $status)) }}
                                                 </option>
@@ -238,7 +240,7 @@
                                     <div class="modal-header border-0"
                                          style="background:linear-gradient(135deg,#2E75B6,#1F4E79);border-radius:12px 12px 0 0;">
                                         <h5 class="modal-title text-white fw-bold">
-                                            <i class="bi bi-clipboard-check me-2"></i>{{ $project->project_code }}
+                                            <i class="bi bi-clipboard-check me-2"></i>{{ $project->display_project_code }}
                                         </h5>
                                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                                     </div>

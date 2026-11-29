@@ -231,7 +231,7 @@
             @php $p = $entry['project']; @endphp
             <li>
                 <span class="warn-dot"></span>
-                <strong>{{ $p->project_code }}</strong>
+                <strong>{{ $p->display_project_code }}</strong>
                 &nbsp;·&nbsp;
                 {{ $p->project_name ?? 'ยังไม่ระบุชื่อ' }}
                 &nbsp;·&nbsp;
@@ -282,7 +282,7 @@
         <div class="info-section">
             <div class="info-row">
                 <span class="info-label">รหัสโครงงาน:</span>
-                <span><strong>{{ $project->project_code }}</strong></span>
+                <span><strong>{{ $project->display_project_code }}</strong></span>
             </div>
             <div class="info-row">
                 <span class="info-label">ชื่อโครงงาน:</span>
@@ -449,7 +449,7 @@
         </div>
 
         <div class="doc-footer">
-            CSTU SPACE &nbsp;|&nbsp; {{ $project->project_code }} &nbsp;|&nbsp; {{ $roleLabels[$role] ?? $role }}: {{ $evaluatorName }}
+            CSTU SPACE &nbsp;|&nbsp; {{ $project->display_project_code }} &nbsp;|&nbsp; {{ $roleLabels[$role] ?? $role }}: {{ $evaluatorName }}
         </div>
 
     </div>

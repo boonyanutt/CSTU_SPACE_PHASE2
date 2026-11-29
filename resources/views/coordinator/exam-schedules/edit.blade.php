@@ -112,7 +112,7 @@
                                 @foreach($projects as $project)
                                     <option value="{{ $project->project_id }}"
                                         {{ old('project_id', $examSchedule->project_id) == $project->project_id ? 'selected' : '' }}>
-                                        {{ $project->project_code }} — {{ $project->project_name }}
+                                        {{ $project->display_project_code }} — {{ $project->project_name }}
                                     </option>
                                 @endforeach
                             </select>

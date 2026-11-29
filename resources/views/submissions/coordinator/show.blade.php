@@ -153,7 +153,7 @@
             <div class="detail-row">
                 <div class="detail-section">
                     <h6>รหัสโครงงาน</h6>
-                    <p><code>{{ $project->project_code }}</code></p>
+                    <p><code>{{ $project->display_project_code }}</code></p>
                 </div>
                 <div class="detail-section">
                     <h6>ปีการศึกษา / เทอม</h6>

@@ -82,17 +82,41 @@ class Student extends Authenticatable
 
     public function hasGroup()
     {
+        if ($this->course_code === 'CS403') {
+            return $this->currentGroup()->exists();
+        }
         return $this->groups()->exists();
+    }
+
+    public function hasWithdrawnCs403(): bool
+    {
+        return $this->course_code === 'CS403'
+            && \Illuminate\Support\Facades\DB::table('student_enrollments')
+                ->where('student_id', $this->student_id)
+                ->where('subject_code', 'CS403')
+                ->where('year', $this->year)
+                ->where('semester', $this->semester)
+                ->where('grade', 'W')
+                ->exists();
+    }
+
+    public function currentGroup()
+    {
+        return $this->groups()
+            ->where('groups.subject_code', $this->course_code)
+            ->where('groups.year', $this->year)
+            ->where('groups.semester', $this->semester)
+            ->orderByDesc('groups.group_id');
     }
 
     public function canCreateGroup()
     {
-        return !$this->hasGroup();
+        return !$this->hasGroup() && !$this->hasWithdrawnCs403();
     }
 
     public function canJoinGroup()
     {
-        return !$this->hasGroup();
+        return !$this->hasGroup() && !$this->hasWithdrawnCs403();
     }
 
     /**

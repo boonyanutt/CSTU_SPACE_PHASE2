@@ -19,7 +19,7 @@ class SubmissionController extends Controller
         $student = Auth::guard('student')->user();
         
         // หากลุ่มของ student
-        $group = $student->groups()->with('members.student')->first();
+        $group = $student->currentGroup()->with('members.student')->first();
         
         if (!$group) {
             return redirect()->route('student.menu')
@@ -35,7 +35,8 @@ class SubmissionController extends Controller
         $project = $group->project;
         
         // ตรวจสอบสถานะ project (submitted อนุญาตให้อัพโหลดทับไฟล์เดิมได้)
-        if (!in_array($project->status_project, ['approved', 'in_progress', 'submitted'])) {
+        if ((int) $project->group_id !== (int) $group->group_id ||
+            !in_array($project->status_project, ['approved', 'in_progress', 'submitted', 'late_submission'], true)) {
             return redirect()->route('student.menu')
                 ->with('error', 'โครงงานยังไม่ได้รับการอนุมัติ ไม่สามารถส่งเล่มรายงานได้');
         }
@@ -64,9 +65,14 @@ class SubmissionController extends Controller
         $project = Project::findOrFail($projectId);
         
         // ตรวจสอบว่า student อยู่ในกลุ่มนี้หรือไม่
-        $group = $project->group;
-        if (!$group->members->contains('username_std', $student->username_std)) {
+        $group = $student->currentGroup()->with('members')->first();
+        if (!$group || (int) $group->group_id !== (int) $project->group_id ||
+            (int) $group->project_id !== (int) $project->project_id) {
             return back()->with('error', 'คุณไม่มีสิทธิ์ส่งเล่มรายงานโครงงานนี้');
+        }
+
+        if (!in_array($project->status_project, ['approved', 'in_progress', 'submitted', 'late_submission'], true)) {
+            return back()->with('error', 'โครงงานไม่อยู่ในสถานะที่ส่งเล่มรายงานได้');
         }
         
         // ตรวจสอบว่าเป็นหัวหน้ากลุ่มหรือไม่
@@ -92,13 +98,16 @@ class SubmissionController extends Controller
             // บันทึกไฟล์ใหม่
             $path = $file->storeAs('submissions', $filename, 'public');
             
-            // อัพเดทข้อมูลใน database
+            $submittedAt = now();
+            $late = $group->subject_code === 'CS403' && $project->exam_datetime
+                && $submittedAt->gt($project->exam_datetime->copy()->subDay());
+
             $project->update([
                 'submission_file' => $path,
                 'submission_original_name' => $file->getClientOriginalName(),
-                'submitted_at' => now(),
+                'submitted_at' => $submittedAt,
                 'submitted_by' => $student->username_std,
-                'status_project' => 'submitted' // เปลี่ยนสถานะเป็นส่งแล้ว
+                'status_project' => $late ? 'late_submission' : 'submitted',
             ]);
             
             DB::commit();

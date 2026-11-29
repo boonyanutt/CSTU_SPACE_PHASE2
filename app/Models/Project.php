@@ -14,6 +14,7 @@ class Project extends Model
         'parent_project_id',
         'project_name',
         'project_code',
+        'continuation_code',
         'exam_datetime',
         'exam_end_time',
         'student_type',
@@ -38,6 +39,11 @@ class Project extends Model
     public function group()
     {
         return $this->belongsTo(Group::class, 'group_id', 'group_id');
+    }
+
+    public function getDisplayProjectCodeAttribute(): string
+    {
+        return $this->continuation_code ?? $this->project_code;
     }
 
     public function groups()

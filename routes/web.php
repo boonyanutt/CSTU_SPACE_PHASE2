@@ -13,6 +13,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupInvitationController;
 use App\Http\Controllers\CoordinatorController;
+use App\Http\Controllers\Cs403LeaveRequestController;
 use App\Http\Controllers\CoordinatorUserController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\SubmissionController;
@@ -61,6 +62,13 @@ Route::post('refresh-session', [AuthController::class, 'refreshSession'])->name(
 // ======================================
 // Student Routes (Protected by student auth)
 // ======================================
+Route::middleware(['auth:student', 'session.timeout'])->prefix('student/cs403/leave-requests')
+    ->name('student.cs403.leave-requests.')->group(function () {
+        Route::get('/', [Cs403LeaveRequestController::class, 'studentIndex'])->name('index');
+        Route::post('/', [Cs403LeaveRequestController::class, 'store'])->middleware('check.subject.access')->name('store');
+        Route::post('{leaveRequest}/cancel', [Cs403LeaveRequestController::class, 'cancel'])->name('cancel');
+    });
+
 Route::middleware(['auth:student', 'check.subject.access', 'session.timeout'])->group(function () {
     
     // Student Menu/Dashboard
@@ -130,9 +138,23 @@ Route::middleware('session.timeout')->group(function () {
     // Coordinator Routes
     // ======================================
     Route::prefix('coordinator')->name('coordinator.')->middleware('role:coordinator,admin,staff')->group(function () {
+        Route::middleware(['auth:web', 'role:coordinator,admin'])->prefix('cs403/leave-requests')
+            ->name('cs403.leave-requests.')->group(function () {
+                Route::get('/', [Cs403LeaveRequestController::class, 'coordinatorIndex'])->name('index');
+                Route::post('{leaveRequest}/decision', [Cs403LeaveRequestController::class, 'decide'])->name('decide');
+            });
         Route::get('/', function() { return redirect()->route('coordinator.dashboard'); })->name('menu');
         Route::get('dashboard', [CoordinatorController::class, 'dashboard'])->name('dashboard');
-        
+        Route::get('transition-review', [CoordinatorController::class, 'transitionReview'])->name('transition-review');
+        Route::post('transition-review/{groupId}/activate', [CoordinatorController::class, 'activateConfirmedTopic2'])
+            ->middleware('role:coordinator,admin')->name('transition-review.activate');
+        Route::post('transition-review/{groupId}/split',
+    [CoordinatorController::class, 'splitRejectedMember'])
+    ->name('transition-review.split');
+    // กรณี CS403 มีสมาชิกคนเดียวและปฏิเสธ Project เดิม
+    Route::post('transition-review/{groupId}/restart-solo',
+    [CoordinatorController::class, 'restartSoloProject'])
+    ->name('transition-review.restart-solo');
         // Exam Schedules Management (Full Access for Coordinator & Staff)
         Route::prefix('exam-schedules')->name('exam-schedules.')->middleware('role:staff,coordinator,admin')->group(function () {
             Route::get('/', [ExamScheduleController::class, 'coordinatorExamScheduleIndex'])->name('index');

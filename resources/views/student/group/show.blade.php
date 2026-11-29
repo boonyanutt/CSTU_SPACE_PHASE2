@@ -78,7 +78,7 @@
 
                             <div class="mb-3">
                                 <label class="form-label text-muted small">รหัสโครงงาน</label>
-                                <p class="fw-bold">{{ $group->project->project_code }}</p>
+                                <p class="fw-bold">{{ $group->project->display_project_code }}</p>
                             </div>
                         @else
                             <div class="alert alert-warning">

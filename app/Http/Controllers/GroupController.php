@@ -20,7 +20,7 @@ class GroupController extends Controller
         $student = Auth::guard('student')->user();
         
         // ตรวจสอบว่า student มีกลุ่มแล้วหรือยัง
-        if ($student->hasGroup()) {
+        if (!$student->canCreateGroup()) {
             return redirect()->route('student.menu')->with('error', 'คุณมีกลุ่มแล้ว');
         }
 
@@ -59,7 +59,7 @@ class GroupController extends Controller
         $student = Auth::guard('student')->user();
 
         // ตรวจสอบว่า student มีกลุ่มแล้วหรือยัง
-        if ($student->hasGroup()) {
+        if (!$student->canCreateGroup()) {
             return redirect()->route('student.menu')->with('error', 'คุณมีกลุ่มแล้ว');
         }
 
@@ -118,12 +118,16 @@ class GroupController extends Controller
                 $memberCount
             );
             
-            Project::create([
+            $project = Project::create([
                 'group_id' => $group->group_id,
                 'project_code' => $projectCode,
                 'status_project' => 'not_proposed',
                 'student_type' => $studentType
             ]);
+            $group->update(['project_id' => $project->project_id]);
+            if ($group->subject_code === 'CS403') {
+                $group->syncEnrollmentProject($project);
+            }
 
             // ส่งคำเชิญหากมีการระบุสมาชิกคนที่ 2
             if ($request->invite_username) {
@@ -261,14 +265,30 @@ return redirect()->route('student.menu')->with('success', 'สร้างกล
         DB::beginTransaction();
         try {
             // ค้นหา group member ของ student
-            $groupMember = GroupMember::where('username_std', $student->username_std)->first();
+            $group = $student->currentGroup()->lockForUpdate()->first();
+            $groupMember = $group?->members()->where('username_std', $student->username_std)->first();
             
             if (!$groupMember) {
                 DB::rollback();
                 return redirect()->route('student.menu')->with('error', 'ไม่พบข้อมูลสมาชิกในกลุ่ม');
             }
             
-            $group = $groupMember->group;
+            if ($group->subject_code === 'CS403' && $group->status_group === 'approved') {
+                DB::rollBack();
+                return redirect()->route('student.menu')
+                    ->with('error', 'กรุณาติดต่อผู้ประสานงานเพื่อออกจากกลุ่ม CS403 ที่อนุมัติแล้ว');
+            }
+
+            $project = $group->project;
+            if ($group->subject_code === 'CS303' && $project && (
+                $project->groups()->where('subject_code', 'CS403')->exists()
+                || $project->childProjects()->exists()
+                || DB::table('group_transition_splits')->where('original_project_code', $project->project_code)->exists()
+            )) {
+                DB::rollBack();
+                return redirect()->route('student.menu')
+                    ->with('error', 'กลุ่ม CS303 นี้ถูกเก็บเป็นประวัติการเปลี่ยนผ่านแล้ว');
+            }
             $groupId = $group->group_id;
             
             // ลบ student ออกจากกลุ่ม
@@ -338,12 +358,25 @@ return redirect()->route('student.menu')->with('success', $message);
 {
     $student = Auth::guard('student')->user();
 
+    return DB::transaction(function () use ($group, $student) {
+    $group = Group::lockForUpdate()->findOrFail($group->group_id);
     $member = GroupMember::where('group_id', $group->group_id)
         ->where('username_std', $student->username_std)
         ->first();
 
     if (!$member) {
         return redirect()->back()->with('error', 'คุณไม่ใช่สมาชิกของกลุ่มนี้');
+    }
+        // อนุญาตให้ยืนยัน Topic 2 เฉพาะกลุ่ม CS403
+    if (!$group->awaitingTopic2Resolution()) {
+        return redirect()->back()
+            ->with('error', 'การยืนยัน Topic 2 ใช้ได้เฉพาะกลุ่ม CS403');
+    }
+
+    // อนุญาตให้ยืนยันได้เฉพาะสมาชิกที่ยังรอการยืนยัน
+    if ($member->topic2_confirmation_status !== 'pending') {
+        return redirect()->back()
+            ->with('error', 'คุณได้ดำเนินการยืนยันไปแล้ว');
     }
 
     $oldValues = [
@@ -357,6 +390,7 @@ return redirect()->route('student.menu')->with('success', $message);
         'topic2_confirmed_at' => now(),
         'confirmation_remark' => null,
     ]);
+    $group->activateTopic2();
 
     UserActivityLog::create([
         'username' => $student->username_std,
@@ -386,11 +420,15 @@ return redirect()->route('student.menu')->with('success', $message);
     ]);
 
     return redirect()->back()->with('success', 'ยืนยันทำต่อหัวข้อโครงงานเดิมเรียบร้อยแล้ว');
+    });
 }
 
 public function rejectTopic2(Request $request, Group $group)
 {
     $student = Auth::guard('student')->user();
+
+    return DB::transaction(function () use ($request, $group, $student) {
+    $group = Group::lockForUpdate()->findOrFail($group->group_id);
 
     $member = GroupMember::where('group_id', $group->group_id)
         ->where('username_std', $student->username_std)
@@ -399,7 +437,17 @@ public function rejectTopic2(Request $request, Group $group)
     if (!$member) {
         return redirect()->back()->with('error', 'คุณไม่ใช่สมาชิกของกลุ่มนี้');
     }
+        // อนุญาตให้ปฏิเสธ Topic 2 เฉพาะกลุ่ม CS403
+    if (!$group->awaitingTopic2Resolution()) {
+        return redirect()->back()
+            ->with('error', 'การยืนยัน Topic 2 ใช้ได้เฉพาะกลุ่ม CS403');
+    }
 
+    // ป้องกันการเปลี่ยนสถานะซ้ำ
+    if ($member->topic2_confirmation_status !== 'pending') {
+        return redirect()->back()
+            ->with('error', 'คุณได้ดำเนินการยืนยันไปแล้ว');
+    }
     $request->validate([
     'confirmation_remark' => 'required|string|max:1000',
 ]);
@@ -446,5 +494,6 @@ $remark = $request->confirmation_remark;
     ]);
 
     return redirect()->back()->with('success', 'บันทึกสถานะไม่ดำเนินการต่อเรียบร้อยแล้ว');
+    });
 }
 }

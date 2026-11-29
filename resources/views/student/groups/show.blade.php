@@ -256,18 +256,26 @@
                                     <span class="badge bg-info ms-2">ผู้สร้างกลุ่ม</span>
                                 @endif
 
-                                <div class="mt-2">
-                                    @if($member->topic2_confirmation_status === 'confirmed')
-                                        <span class="badge bg-success">✓ ยืนยันทำต่อหัวข้อเดิม</span>
-                                    @elseif($member->topic2_confirmation_status === 'rejected')
-                                        <span class="badge bg-danger">✗ ไม่ดำเนินการต่อ</span>
-                                    @else
-                                        <span class="badge bg-warning text-dark">รอการยืนยัน</span>
-                                    @endif
-                                </div>
-
-                               @if(auth()->guard('student')->user()->username_std == $member->username_std
-    && $member->topic2_confirmation_status === 'pending')
+                               @if(
+    $group->awaitingTopic2Resolution()
+)
+                     <div class="mt-2">
+                        @if($member->topic2_confirmation_status === 'confirmed')
+                         <span class="badge bg-success">✓ ยืนยันทำต่อหัวข้อเดิม</span>
+                         @elseif($member->topic2_confirmation_status === 'rejected')
+                        <span class="badge bg-danger">✗ ไม่ดำเนินการต่อ</span>
+                         @else
+                          <span class="badge bg-warning text-dark">รอการยืนยัน</span>
+                         @endif
+                      </div>
+                        @endif
+                              
+@if(
+    $group->awaitingTopic2Resolution()
+    && auth()->guard('student')->check()
+    && auth()->guard('student')->user()->username_std === $member->username_std
+    && $member->topic2_confirmation_status === 'pending'
+)
 
     <div class="topic2-action-box mt-3">
         <form method="POST" action="{{ url('/groups/' . $group->group_id . '/topic2/confirm') }}">
@@ -316,7 +324,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <div class="info-label">รหัสโครงงาน</div>
-                                <div class="info-value">{{ $group->project->project_code }}</div>
+                                <div class="info-value">{{ $group->project->display_project_code }}</div>
                             </div>
                             
                             <div class="col-md-6 mb-3">

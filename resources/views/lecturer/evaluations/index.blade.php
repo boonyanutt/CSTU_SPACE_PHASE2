@@ -167,7 +167,7 @@
                         <div class="col-md-4">
                             <div class="d-flex align-items-center mb-2">
                                 <div class="badge bg-primary me-2" style="font-size: 1rem;">{{ sprintf('%02d', $project->group_id) }}</div>
-                                <code class="text-primary fw-bold">{{ $project->project_code }}</code>
+                                <code class="text-primary fw-bold">{{ $project->display_project_code }}</code>
                             </div>
                             <h6 class="fw-bold mb-1">{{ $project->project_name ?? 'ยังไม่ระบุชื่อ' }}</h6>
                             <small class="text-muted">

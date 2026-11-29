@@ -460,6 +460,9 @@
         </div>
 
         <!-- Alerts -->
+        @if($student->course_code === 'CS403')
+            <a class="btn btn-light mb-3" href="{{ route('student.cs403.leave-requests.index') }}">คำขอออกจากกลุ่มและถอนรายวิชา CS403</a>
+        @endif
         @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
                 <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
@@ -585,7 +588,7 @@
                                     </h6>
                                     <p class="card-text small">
                                         <strong>ผู้เชิญ:</strong> {{ $invitation->inviter->full_name }}<br>
-                                        <strong>รหัสโครงงาน:</strong> {{ $invitation->group->project->project_code ?? '-' }}<br>
+                                        <strong>รหัสโครงงาน:</strong> {{ $invitation->group->project->display_project_code ?? '-' }}<br>
                                         <strong>วิชา:</strong> {{ $invitation->group->subject_code }}
                                     </p>
                                     <div class="d-flex gap-2">
@@ -636,7 +639,7 @@
                             </h5>
                             <div class="mb-2">
                                 <i class="bi bi-code-square me-2"></i>
-                                <strong>รหัสโครงงาน:</strong> {{ $myGroup->project->project_code ?? '-' }}
+                                <strong>รหัสโครงงาน:</strong> {{ $myGroup->project->display_project_code ?? '-' }}
                             </div>
                             <div class="mb-2">
                                 <i class="bi bi-book me-2"></i>
@@ -669,9 +672,11 @@
                                 <a href="{{ route('groups.show', $myGroup) }}" class="btn btn-light">
                                     <i class="bi bi-eye-fill me-2"></i>ดูรายละเอียด
                                 </a>
+                                @if($myGroup->subject_code !== 'CS403' || $myGroup->status_group !== 'approved')
                                 <button type="button" class="btn btn-danger" onclick="confirmLeaveGroup()">
                                     <i class="bi bi-box-arrow-left me-2"></i>ออกจากกลุ่ม
                                 </button>
+                                @endif
                             </div>
                         </div>
                     </div>

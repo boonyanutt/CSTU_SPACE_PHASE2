@@ -253,6 +253,7 @@
                              'grade_conflict' => 'row-conflict',
                              'invalid_grade'  => 'row-invalid',
                              'cs403_ready' => 'row-new',
+                             'cs403_partial_ready' => 'row-new',
                              'cs403_already_enrolled' => 'row-exists',
                             'cs403_incomplete_group'  => 'row-conflict',
                             'cs403_not_eligible'      => 'row-invalid',
@@ -275,6 +276,14 @@
 @elseif($item['status'] === 'cs403_ready')
     <span class="status-pill pill-new">
         ✓ พร้อมต่อ CS403
+    </span>
+    <div class="small text-muted mt-1">
+        กลุ่ม CS303 เดิม: {{ $item['old_group_id'] ?? '-' }}
+    </div>
+
+@elseif($item['status'] === 'cs403_partial_ready')
+    <span class="status-pill pill-new">
+        ✓ พร้อมต่อ CS403 (สมาชิกบางส่วน)
     </span>
     <div class="small text-muted mt-1">
         กลุ่ม CS303 เดิม: {{ $item['old_group_id'] ?? '-' }}

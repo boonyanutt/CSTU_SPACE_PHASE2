@@ -169,7 +169,7 @@
                                     @foreach($projects as $project)
                                         <tr>
                                             <td>
-                                                <code>{{ $project->project_code }}</code>
+                                                <code>{{ $project->display_project_code }}</code>
                                             </td>
                                             <td>
                                                 <strong>{{ $project->project_name }}</strong>

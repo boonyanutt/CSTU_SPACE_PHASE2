@@ -212,6 +212,10 @@ UserActivityLog::create([
                     'sort_order'      => 1,
                 ]);
             }
+            // เปลี่ยนสถานะกลุ่มหลังอาจารย์อนุมัติข้อเสนอ
+            $proposal->group->update([
+    'status_group' => 'approved',
+]);
             UserActivityLog::create([
     'username'    => $user->username_user,
     'user_type'   => 'lecturer',

@@ -69,7 +69,7 @@
                         </p>
                         <p class="mb-2">
                             <strong><i class="bi bi-code-square me-2"></i>รหัสโครงงาน:</strong> 
-                            {{ $invitation->group->project_code }}
+                            {{ $invitation->group->project?->display_project_code }}
                         </p>
                         <p class="mb-2">
                             <strong><i class="bi bi-book me-2"></i>วิชา:</strong> 

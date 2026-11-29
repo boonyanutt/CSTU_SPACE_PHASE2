@@ -14,7 +14,8 @@ class Group extends Model
         'year',
         'semester',
         'subject_code',
-        'status_group'
+        'status_group',
+        'project_id',
     ];
 
     protected $casts = [
@@ -80,7 +81,7 @@ class Group extends Model
 
         // ถ้าโครงงานได้รับการอนุมัติหรืออยู่ระหว่างดำเนินการแล้ว → ไม่สามารถเสนอใหม่ได้
         if ($this->project && in_array($this->project->status_project, [
-            'approved', 'in_progress', 'submitted', 'late_submission', 'passed', 'failed'
+            'pending', 'approved', 'in_progress', 'submitted', 'late_submission', 'passed', 'failed'
         ])) {
             return false;
         }
@@ -93,6 +94,64 @@ class Group extends Model
     public function project()
     {
     return $this->belongsTo(Project::class, 'project_id', 'project_id');
+    }
+
+    public function awaitingTopic2Resolution(): bool
+    {
+        return $this->subject_code === 'CS403'
+            && $this->project
+            && (int) $this->project->group_id !== (int) $this->group_id;
+    }
+
+    public function canActivateTopic2(): bool
+    {
+        return $this->awaitingTopic2Resolution()
+            && $this->getMemberCount() > 0
+            && !$this->members()->where(fn ($query) => $query
+                ->whereNull('topic2_confirmation_status')
+                ->orWhere('topic2_confirmation_status', '!=', 'confirmed'))->exists();
+    }
+
+    public function activateTopic2(): void
+    {
+        if (!$this->canActivateTopic2()) {
+            return;
+        }
+
+        $previous = $this->project;
+        $count = $this->getMemberCount();
+        $samePair = $count === 2
+            && $this->members()->orderBy('username_std')->pluck('username_std')->all()
+                === $previous->group->members()->orderBy('username_std')->pluck('username_std')->all();
+        $code = sprintf('%02d-%d-%02d_%s-%s%d', $this->year % 100, $this->semester,
+            $this->group_id, $previous->advisor_code ?: 'TBD', $previous->student_type, $count);
+        $project = Project::create([
+            'group_id' => $this->group_id,
+            'parent_project_id' => $previous->project_id,
+            'project_name' => $previous->project_name,
+            'project_code' => $code,
+            'continuation_code' => $samePair ? $previous->display_project_code : null,
+            'student_type' => $previous->student_type,
+            'project_type' => $previous->project_type,
+            'status_project' => 'in_progress',
+        ]);
+
+        foreach ($previous->projectLecturers as $lecturer) {
+            $project->projectLecturers()->create($lecturer->only(['user_code', 'relationship_id', 'sort_order']));
+        }
+
+        $this->update(['project_id' => $project->project_id]);
+        $this->syncEnrollmentProject($project);
+    }
+
+    public function syncEnrollmentProject(Project $project): void
+    {
+        \Illuminate\Support\Facades\DB::table('student_enrollments')
+            ->where('subject_code', $this->subject_code)
+            ->where('year', $this->year)
+            ->where('semester', $this->semester)
+            ->whereIn('student_id', $this->students()->select('student.student_id')->get()->pluck('student_id'))
+            ->update(['project_id' => $project->project_id, 'updated_at' => now()]);
     }
 
     // Relationship กับ Project Proposals

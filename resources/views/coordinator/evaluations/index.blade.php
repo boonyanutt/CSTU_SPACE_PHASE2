@@ -205,7 +205,7 @@
 
                         <div class="col-md-4">
                             <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                                <code class="text-primary fw-bold" style="font-size:.82rem;">{{ $project->project_code }}</code>
+                                <code class="text-primary fw-bold" style="font-size:.82rem;">{{ $project->display_project_code }}</code>
                                 @if($isComplete)
                                     <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:.67rem;"><i class="bi bi-check-circle-fill me-1"></i>ครบแล้ว</span>
                                 @elseif($done > 0)

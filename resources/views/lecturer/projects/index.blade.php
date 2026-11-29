@@ -181,7 +181,7 @@
                         @endphp
                         <tr class="proj-row">
                             <td class="text-muted small">{{ $i + 1 }}</td>
-                            <td><code class="small">{{ $project->project_code }}</code></td>
+                            <td><code class="small">{{ $project->display_project_code }}</code></td>
                             <td><span class="badge {{ $roleBadge }} small">{{ $roleLabel }}</span></td>
                             <td>
                                 <div class="fw-semibold lh-sm">{{ $project->project_name ?? 'ยังไม่ระบุ' }}</div>

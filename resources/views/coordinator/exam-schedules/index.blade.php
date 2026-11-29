@@ -109,10 +109,10 @@
                                 $duration   = $schedule->ex_start_time->diff($schedule->ex_end_time);
                                 $durText    = ($duration->h + $duration->days * 24) . 'ชม.' . ($duration->i ? ' ' . $duration->i . 'น.' : '');
                             @endphp
-                            <tr data-search="{{ strtolower($schedule->project->project_code . ' ' . $schedule->project->project_name) }}">
+                            <tr data-search="{{ strtolower($schedule->project->display_project_code . ' ' . $schedule->project->project_name) }}">
                                 <td class="ps-4">
                                     <div class="project-title">{{ $schedule->project->project_name ?? 'N/A' }}</div>
-                                    <div class="project-code"><i class="bi bi-hash me-1"></i>{{ $schedule->project->project_code ?? '-' }}</div>
+                                    <div class="project-code"><i class="bi bi-hash me-1"></i>{{ $schedule->project->display_project_code ?? '-' }}</div>
                                 </td>
                                 <td>
                                     <div class="time-block">
@@ -170,7 +170,7 @@
                                     </button>
                                     <button class="btn btn-sm btn-outline-danger delete-btn"
                                             data-id="{{ $schedule->ex_id }}"
-                                            data-name="{{ $schedule->project->project_name ?? $schedule->project->project_code }}">
+                                            data-name="{{ $schedule->project->project_name ?? $schedule->project->display_project_code }}">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </td>
@@ -182,7 +182,7 @@
                                     <div class="modal-content border-0 shadow">
                                         <div class="modal-header" style="background:linear-gradient(135deg,#4e73df,#224abe);color:white;">
                                             <h5 class="modal-title">
-                                                <i class="bi bi-people-fill me-2"></i>คณะกรรมการ — {{ $schedule->project->project_code }}
+                                                <i class="bi bi-people-fill me-2"></i>คณะกรรมการ — {{ $schedule->project->display_project_code }}
                                             </h5>
                                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                                         </div>

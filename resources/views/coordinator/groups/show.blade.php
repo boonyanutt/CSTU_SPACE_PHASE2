@@ -121,6 +121,7 @@
             'late_submission' => ['bg-warning-subtle   text-warning  border-warning-subtle',    'exclamation-triangle', 'ส่งงานล่าช้า'],
             'passed'          => ['bg-success-subtle   text-success  border-success-subtle',    'trophy-fill',          'ผ่าน'],
             'failed'          => ['bg-danger-subtle    text-danger   border-danger-subtle',      'x-octagon-fill',       'ไม่ผ่าน'],
+            'withdrawn'       => ['bg-secondary-subtle text-secondary', 'archive', 'ยุติ'],
         ][$group->project->status_project ?? ''] ?? ['bg-secondary-subtle text-secondary border-secondary-subtle', 'circle', '—'];
 
         $getLec  = fn($code) => $code ? ($lecturers->firstWhere('user_code', $code) ?? null) : null;
@@ -151,7 +152,7 @@
                     </div>
                     @if($group->project)
                     <div class="mb-2">
-                        <code class="text-primary fw-bold" style="font-size:.82rem;">{{ $group->project->project_code }}</code>
+                        <code class="text-primary fw-bold" style="font-size:.82rem;">{{ $group->project->display_project_code }}</code>
                         <span class="text-muted ms-2 small">{{ $group->project->project_name ?? '' }}</span>
                     </div>
                     @else
@@ -202,7 +203,7 @@
                         <div class="info-icon bg-primary-subtle text-primary"><i class="bi bi-code-square"></i></div>
                         <div>
                             <div class="info-label">รหัสโครงงาน</div>
-                            <div class="info-value"><code class="text-primary fw-bold">{{ $group->project->project_code }}</code></div>
+                            <div class="info-value"><code class="text-primary fw-bold">{{ $group->project->display_project_code }}</code></div>
                         </div>
                     </div>
 
@@ -252,7 +253,7 @@
                         <div>
                             <div class="info-label">ต่อยอดจากโครงงาน (CS303)</div>
                             <div class="info-value">
-                                <code class="text-primary fw-bold" style="font-size:.8rem;">{{ $group->project->parentProject->project_code }}</code>
+                                <code class="text-primary fw-bold" style="font-size:.8rem;">{{ $group->project->parentProject->display_project_code }}</code>
                                 <div class="text-muted small">{{ $group->project->parentProject->project_name }}</div>
                             </div>
                         </div>
@@ -426,7 +427,7 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">รหัสโครงงาน</label>
-                            <input type="text" class="form-control form-control-sm bg-light" value="{{ $group->project->project_code }}" readonly>
+                            <input type="text" class="form-control form-control-sm bg-light" value="{{ $group->project->display_project_code }}" readonly>
                             <div class="form-text">ไม่สามารถแก้ไขได้</div>
                         </div>
                         @if($group->subject_code === 'CS403' && $parentProjects->isNotEmpty())
@@ -436,7 +437,7 @@
                                 <option value="">— ไม่มี / เริ่มใหม่ —</option>
                                 @foreach($parentProjects as $pp)
                                     <option value="{{ $pp->project_id }}" {{ $group->project->parent_project_id == $pp->project_id ? 'selected' : '' }}>
-                                        {{ $pp->project_code }} – {{ $pp->project_name }}
+                                        {{ $pp->display_project_code }} – {{ $pp->project_name }}
                                     </option>
                                 @endforeach
                             </select>
@@ -547,7 +548,7 @@
                             <option value="">— ไม่มี / เริ่มใหม่ —</option>
                             @foreach($parentProjects as $pp)
                                 <option value="{{ $pp->project_id }}">
-                                    {{ $pp->project_code }} – {{ $pp->project_name }}
+                                    {{ $pp->display_project_code }} – {{ $pp->project_name }}
                                 </option>
                             @endforeach
                         </select>

@@ -20,25 +20,15 @@ class CheckSubjectAccess
             }
         }
 
-        // For students: auto-detect subject from their group if not given
-        if (!$subjectCode && auth('student')->check()) {
-            $student = auth('student')->user();
-            $group = $student->groups()->first();
-            if ($group && $group->subject_code) {
-                $subjectCode = $group->subject_code;
-            }
-        }
+        $student = auth('student')->user();
+        $subjectCode ??= $student?->course_code;
 
         if (!$subjectCode) {
             return $next($request);
         }
 
-        // Match by year+semester from the student's active group (newest first)
-        $groupYear = $groupSemester = null;
-        if (auth('student')->check()) {
-            $grp = auth('student')->user()->groups()->latest('group_id')->first();
-            if ($grp) { $groupYear = $grp->year; $groupSemester = $grp->semester; }
-        }
+        $groupYear = $student?->year;
+        $groupSemester = $student?->semester;
         $subject = Subject::where('subject_code', $subjectCode)
             ->when($groupYear,     fn($q) => $q->where('year',     $groupYear))
             ->when($groupSemester, fn($q) => $q->where('semester', $groupSemester))

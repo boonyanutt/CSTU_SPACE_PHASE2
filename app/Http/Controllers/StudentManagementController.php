@@ -384,7 +384,7 @@ $hasCS403Group = DB::table('group_members')
     ->where('groups.subject_code', 'CS403')
     ->exists();
 
-// ถ้าเคยมีกลุ่ม CS403 แล้ว ไม่ให้เปลี่ยนผ่านซ้ำ
+// ถ้าเคยมีกลุ่ม CS403 แล้ว ไม่ให้เปลี่ยนผ่านซ้ำๅ
 if ($hasCS403Group) {
     $item['status'] = 'cs403_already_enrolled';
     continue;
@@ -510,11 +510,34 @@ foreach ($oldMembers as $memberUsername) {
     }
 }
 
-    if ($allMembersInCS403 && $allMembersPassed) {
+    
+
+$enrolledMembers = array_values(
+    array_intersect($oldMembers, $cs403Usernames)
+);
+
+$allEnrolledPassed = !empty($enrolledMembers);
+
+foreach ($enrolledMembers as $username) {
+    $grade = strtoupper(trim($memberGrades[$username] ?? ''));
+
+    if (!in_array($grade, $passingGrades, true)) {
+        $allEnrolledPassed = false;
+        break;
+    }
+}
+
+if ($allEnrolledPassed) {
+    if ($allMembersInCS403) {
         $item['status'] = 'cs403_ready';
     } else {
-        $item['status'] = 'cs403_incomplete_group';
+        $item['status'] = 'cs403_partial_ready';
     }
+} else {
+    $item['status'] = 'cs403_incomplete_group';
+}
+
+
 }
 
 unset($item);
@@ -543,10 +566,16 @@ $gradeMatches = count(array_filter(
     fn($r) => $r['status'] === 'grade_match'
 ));
 
+
 $cs403Ready = count(array_filter(
     $preview,
-    fn($r) => $r['status'] === 'cs403_ready'
+    fn($r) => in_array(
+        $r['status'],
+        ['cs403_ready', 'cs403_partial_ready'],
+        true
+    )
 ));
+
 
 session(['student_excel_preview' => $preview]);
 
@@ -599,10 +628,16 @@ return view(
         fn($r) => $r['status'] === 'grade_update'
     );
     // นักศึกษาที่พร้อมเปลี่ยนผ่าน CS303 -> CS403
+
 $cs403ReadyRows = array_filter(
     $preview,
-    fn($r) => $r['status'] === 'cs403_ready'
+    fn($r) => in_array(
+        $r['status'],
+        ['cs403_ready', 'cs403_partial_ready'],
+        true
+    )
 );
+
 
 // รวมสมาชิกตามกลุ่ม CS303 เดิม
 $cs403Groups = [];
@@ -771,22 +806,27 @@ if ($existingGroup) {
         throw new \Exception("กลุ่ม {$oldGroupId} ไม่มีสมาชิก");
     }
 
-    // ต้องมีรายชื่อสมาชิกทุกคนใน Excel CS403
-    if (!empty(array_diff($oldMembers, $cs403Roster))) {
-        throw new \Exception(
-            "รายชื่อสมาชิกกลุ่ม {$oldGroupId} ใน Excel CS403 ไม่ครบ"
-        );
-    }
+   
 
     // ตรวจว่ารายชื่อที่ Preview ระบุไว้ตรงกับสมาชิกจริง
-    if (
-        !empty(array_diff($oldMembers, $previewMembers)) ||
-        !empty(array_diff($previewMembers, $oldMembers))
-    ) {
-        throw new \Exception(
-            "ข้อมูลสมาชิกกลุ่ม {$oldGroupId} เปลี่ยนแปลง กรุณา Preview ใหม่"
-        );
-    }
+   
+
+$expectedMembers = array_values(
+    array_intersect($oldMembers, $cs403Roster)
+);
+
+if (
+    empty($expectedMembers) ||
+    count($previewMembers) !== count(array_unique($previewMembers)) ||
+    !empty(array_diff($expectedMembers, $previewMembers)) ||
+    !empty(array_diff($previewMembers, $expectedMembers))
+) {
+    throw new \Exception(
+        "ข้อมูลสมาชิกกลุ่ม {$oldGroupId} ไม่ถูกต้อง กรุณา Preview ใหม่"
+    );
+}
+
+
 
     // 5. ตรวจนักศึกษาและเกรดทุกคนจาก DB อีกครั้ง
     $students = DB::table('student')
@@ -799,7 +839,7 @@ if ($existingGroup) {
         throw new \Exception("ข้อมูลนักศึกษากลุ่ม {$oldGroupId} ไม่ครบ");
     }
 
-    foreach ($oldMembers as $username) {
+    foreach ($previewMembers as $username) {
 
         $student = $students->get($username);
         $grade = strtoupper(trim($student->grade_cs303 ?? ''));
@@ -836,7 +876,7 @@ if ($existingGroup) {
     ], 'group_id');
 
     // 7. คัดลอกสมาชิกเดิม โดยรอให้แต่ละคนยืนยันการทำต่อ
-    foreach ($oldMembers as $username) {
+   foreach ($previewMembers as $username) {
         DB::table('group_members')->insert([
             'group_id'                  => $newGroupId,
             'username_std'             => $username,
@@ -845,9 +885,8 @@ if ($existingGroup) {
             'updated_at'               => now(),
         ]);
     }
-        // บันทึกประวัติ CS403 โดยใช้ Project เดิม
 // บันทึกประวัติ CS403 โดยใช้ Project เดิม
-foreach ($oldMembers as $username) {
+foreach ($previewMembers as $username) {
 
     // ดึงข้อมูลนักศึกษาจากสมาชิกกลุ่มเดิม
     $student = $students->get($username);
@@ -929,13 +968,14 @@ foreach ($oldMembers as $username) {
     }
 }
     // 9. เปลี่ยนวิชาปัจจุบันของสมาชิกเป็น CS403
-    DB::table('student')
-    ->whereIn('username_std', $oldMembers)
+DB::table('student')
+    ->whereIn('username_std', $previewMembers)
     ->update([
         'course_code' => 'CS403',
         'year' => $importYear,
         'semester' => $importSemester,
     ]);
+
 
     $transitionedGroups++;
 }

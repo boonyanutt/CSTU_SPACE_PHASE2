@@ -126,7 +126,7 @@
                             @foreach($projects as $project)
                                 @php $hasSchedule = $project->examSchedule !== null; @endphp
                                 <div class="project-item {{ $hasSchedule ? 'has-schedule' : '' }}"
-                                     data-search="{{ strtolower($project->project_code . ' ' . $project->project_name) }}"
+                                     data-search="{{ strtolower($project->display_project_code . ' ' . $project->project_name) }}"
                                      onclick="toggleProject(this)">
                                     <input class="form-check-input project-checkbox me-2"
                                            type="checkbox"
@@ -137,7 +137,7 @@
                                            onclick="event.stopPropagation()">
                                     <label for="p_{{ $project->project_id }}" class="d-inline" onclick="event.stopPropagation()">
                                         <span class="project-name">{{ $project->project_name }}</span><br>
-                                        <span class="project-code">{{ $project->project_code }}</span>
+                                        <span class="project-code">{{ $project->display_project_code }}</span>
                                         @if($hasSchedule)
                                             <span class="badge bg-secondary ms-2" style="font-size:.7rem;">มีตารางสอบแล้ว</span>
                                         @endif

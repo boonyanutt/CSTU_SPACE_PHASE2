@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ใบประเมินโครงงาน — {{ $project->project_code }}</title>
+    <title>ใบประเมินโครงงาน — {{ $project->display_project_code }}</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -213,7 +213,7 @@
     <div class="info-section">
         <div class="info-row">
             <span class="info-label">รหัสโครงงาน:</span>
-            <span><strong>{{ $project->project_code }}</strong></span>
+            <span><strong>{{ $project->display_project_code }}</strong></span>
         </div>
         <div class="info-row">
             <span class="info-label">ชื่อโครงงาน:</span>
@@ -392,7 +392,7 @@
     <!-- Footer -->
     <div class="doc-footer">
         เอกสารนี้ผลิตจากระบบ CSTU SPACE &nbsp;|&nbsp; ใช้สำหรับลงลายเซ็นนอกระบบเท่านั้น &nbsp;|&nbsp;
-        โครงงาน {{ $project->project_code }} &nbsp;|&nbsp; {{ $roleLabels[$role] ?? $role }}: {{ $evaluatorName }}
+        โครงงาน {{ $project->display_project_code }} &nbsp;|&nbsp; {{ $roleLabels[$role] ?? $role }}: {{ $evaluatorName }}
     </div>
 
 </body>

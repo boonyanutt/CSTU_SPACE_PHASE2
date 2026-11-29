@@ -107,7 +107,7 @@
                     <div class="card-body">
                         <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
                             <span class="badge bg-primary">กลุ่ม {{ sprintf('%02d', $project->group_id) }}</span>
-                            <code class="text-primary fw-bold">{{ $project->project_code }}</code>
+                            <code class="text-primary fw-bold">{{ $project->display_project_code }}</code>
                         </div>
                         <div class="fw-semibold mb-2">{{ $project->project_name ?? 'ยังไม่ระบุชื่อโครงงาน' }}</div>
                         <div class="text-muted small">

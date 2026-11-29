@@ -28,8 +28,16 @@ class GroupInvitationController extends Controller
         }
 
         // ตรวจสอบว่า student ยังไม่มีกลุ่ม
-        if ($student->hasGroup()) {
+        if (!$student->canJoinGroup()) {
             return redirect()->route('student.menu')->with('error', 'คุณมีกลุ่มแล้ว');
+        }
+
+        $group = $invitation->group;
+        if ($group->status_group === 'disbanded' || ($student->course_code === 'CS403' && (
+            $group->subject_code !== 'CS403' || (int) $group->year !== (int) $student->year
+            || (int) $group->semester !== (int) $student->semester
+        ))) {
+            return redirect()->route('student.menu')->with('error', 'คำเชิญนี้ใช้กับกลุ่มปัจจุบันไม่ได้');
         }
 
         // ตรวจสอบว่ากลุ่มยังสามารถรับสมาชิกได้

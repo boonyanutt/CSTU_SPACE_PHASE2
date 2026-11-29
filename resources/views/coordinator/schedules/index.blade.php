@@ -208,7 +208,7 @@
                     {{-- Project info --}}
                     <div class="col-md-4">
                         <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                            <span class="badge-code">{{ $project->project_code }}</span>
+                            <span class="badge-code">{{ $project->display_project_code }}</span>
                             @if($isComplete)
                                 <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:.68rem;">
                                     <i class="bi bi-check-circle-fill"></i> ครบ

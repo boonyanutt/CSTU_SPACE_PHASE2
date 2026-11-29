@@ -122,7 +122,7 @@
                         <td>
                             @if($group->project)
                                 <div class="fw-semibold text-dark">{{ $group->project->project_name ?? 'ยังไม่ระบุ' }}</div>
-                                <code class="text-muted" style="font-size:.75rem;">{{ $group->project->project_code }}</code>
+                                <code class="text-muted" style="font-size:.75rem;">{{ $group->project->display_project_code }}</code>
                             @elseif($group->latestProposal)
                                 <div class="fw-semibold">{{ $group->latestProposal->proposed_title }}</div>
                                 <small class="text-warning">รอดำเนินการ</small>
@@ -173,6 +173,7 @@
                                     'late_submission'  => ['bg-warning-subtle   text-warning  border-warning-subtle',   'exclamation-triangle',  'ส่งงานล่าช้า'],
                                     'passed'           => ['bg-success-subtle   text-success  border-success-subtle',   'trophy-fill',           'ผ่าน'],
                                     'failed'           => ['bg-danger-subtle    text-danger   border-danger-subtle',    'x-octagon-fill',        'ไม่ผ่าน'],
+                                    'withdrawn'        => ['bg-secondary-subtle text-secondary', 'archive', 'ยุติ'],
                                 ][$ps] ?? null;
                             @endphp
                             @if($psBadge)
