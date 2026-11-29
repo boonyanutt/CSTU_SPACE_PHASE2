@@ -26,10 +26,9 @@ class ScheduleExportController extends Controller
     }
 
     // Lecturer: ตารางสอบของตัวเอง
-    public function mine(Request $request): StreamedResponse
+    public function mine(): StreamedResponse
     {
-        // ตรวจสอบชื่อ Session ที่ระบบ Login ใช้จริงก่อนเปิด Route นี้
-        $userCode = $request->session()->get('user_code');
+        $userCode = auth('web')->user()?->user_code;
 
         abort_unless($userCode, 403, 'ไม่พบข้อมูลอาจารย์ที่เข้าสู่ระบบ');
 
