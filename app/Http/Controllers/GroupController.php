@@ -18,7 +18,13 @@ class GroupController extends Controller
     public function create()
     {
         $student = Auth::guard('student')->user();
-        
+
+        if ($student->course_code === 'CS403' && !$student->hasPassedCS303()) {
+            return redirect()
+                ->route('student.menu')
+                ->with('error', 'ไม่สามารถดำเนินการ Topic 2 ได้ เนื่องจากยังไม่ผ่านวิชา CS303');
+    }
+
         // ตรวจสอบว่า student มีกลุ่มแล้วหรือยัง
         if (!$student->canCreateGroup()) {
             return redirect()->route('student.menu')->with('error', 'คุณมีกลุ่มแล้ว');
@@ -57,6 +63,12 @@ class GroupController extends Controller
     public function store(Request $request)
     {
         $student = Auth::guard('student')->user();
+
+        if ($student->course_code === 'CS403' && !$student->hasPassedCS303()) {
+            return redirect()
+                ->route('student.menu')
+                ->with('error','ไม่สามารถดำเนินการ Topic 2 ได้ เนื่องจากยังไม่ผ่านวิชา CS303');
+        }
 
         // ตรวจสอบว่า student มีกลุ่มแล้วหรือยัง
         if (!$student->canCreateGroup()) {
@@ -357,6 +369,10 @@ return redirect()->route('student.menu')->with('success', $message);
   public function confirmTopic2(Group $group)
 {
     $student = Auth::guard('student')->user();
+
+    if (!$student->hasPassedCS303()) {
+        return back()->with('error', '?????????????????????????????? ????????????? CS303 ??????? C');
+    }
 
     return DB::transaction(function () use ($group, $student) {
     $group = Group::lockForUpdate()->findOrFail($group->group_id);

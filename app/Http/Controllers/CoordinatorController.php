@@ -12,6 +12,8 @@ use App\Helpers\PermissionHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use Smalot\PdfParser\Parser;
 
 class CoordinatorController extends Controller
 {
@@ -395,6 +397,7 @@ class CoordinatorController extends Controller
             $s = $request->search;
             $query->where(fn($q) => $q
                 ->where('project_code', 'like', "%{$s}%")
+                ->orWhere('continuation_code', 'like', "%{$s}%")
                 ->orWhere('project_name', 'like', "%{$s}%")
             );
         }
@@ -541,32 +544,109 @@ class CoordinatorController extends Controller
     }
 
     public function scheduleImportTemplate()
-    {
-        $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="schedule_import_template.csv"',
-        ];
+{
+    $headers = [
+        'Content-Type' => 'text/csv; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="schedule_import_template.csv"',
+    ];
 
-        $callback = function () {
-            $file = fopen('php://output', 'w');
-            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
-            fputcsv($file, ['project_code', 'exam_datetime', 'advisor_code', 'committee1_code', 'committee2_code', 'committee3_code']);
-            fputcsv($file, ['68-1-01_kdc-r1', '2025-05-20 09:00', 'SCH', 'JDO', 'SMY', '']);
-            fputcsv($file, ['68-1-02_abc-r2', '2025-05-20 10:00', 'SCH', 'KWT', 'JDO', '']);
-            fclose($file);
-        };
+    $callback = function () {
+        $file = fopen('php://output', 'w');
 
-        return response()->stream($callback, 200, $headers);
+        // UTF-8 BOM เพื่อให้ Excel แสดงภาษาไทยได้
+        fwrite($file, "\xEF\xBB\xBF");
+
+        // Header CSV
+        fputcsv($file, [
+            'project_code',
+            'exam_datetime',
+            'advisor_code',
+            'committee1_code',
+            'committee2_code',
+            'committee3_code',
+            'exam_location',
+            'project_id',
+        ], ',', '"', '');
+
+        fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
+}
+
+
+public function scheduleImportPreview(Request $request)
+{
+    // ตรวจสอบไฟล์ CSV
+    $request->validate([
+        'file' => 'required|file|mimes:csv,txt|max:5120',
+    ]);
+
+    $file = $request->file('file');
+    $path = $file->getRealPath();
+
+    $extension = strtolower($file->getClientOriginalExtension());
+
+    if ($extension !== 'csv') {
+        return back()->withErrors([
+            'file' => 'กรุณาอัปโหลดไฟล์ CSV เท่านั้น',
+        ]);
     }
 
-    public function scheduleImportPreview(Request $request)
-    {
-        $request->validate(['file' => 'required|mimes:csv,txt|max:2048']);
+    $rows = [];
+    $handle = fopen($path, 'r');
 
-        $path   = $request->file('file')->getRealPath();
-        $rows   = array_map(fn($line) => str_getcsv($line), file($path));
-        $header = array_shift($rows);
-        $header = array_map(fn($h) => strtolower(trim($h)), $header);
+    if ($handle === false) {
+        return back()->withErrors([
+            'file' => 'ไม่สามารถอ่านไฟล์ CSV ได้',
+        ]);
+    }
+
+    // ตรวจสอบและข้าม UTF-8 BOM
+    $bom = fread($handle, 3);
+
+    if ($bom !== "\xEF\xBB\xBF") {
+        rewind($handle);
+    }
+
+    // อ่านข้อมูล CSV
+    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+        $rows[] = $row;
+    }
+
+    fclose($handle);
+
+    // อ่าน Header หลังอ่านไฟล์เสร็จ
+    $header = array_shift($rows);
+
+    if (!$header) {
+        return back()->withErrors([
+            'file' => 'ไฟล์ไม่มีข้อมูล',
+        ]);
+    }
+
+    $header = array_map(function ($h) {
+        $h = preg_replace('/^\xEF\xBB\xBF/', '', (string) $h);
+        return strtolower(trim($h));
+    }, $header);
+
+    $requiredHeaders = [
+        'project_code',
+        'exam_datetime',
+        'advisor_code',
+        'committee1_code',
+        'committee2_code',
+        'committee3_code',
+    ];
+
+    $missingHeaders = array_diff($requiredHeaders, $header);
+
+    if (!empty($missingHeaders)) {
+        return back()->withErrors([
+            'file' => 'Template ไม่ถูกต้อง ขาดคอลัมน์: '
+                . implode(', ', $missingHeaders),
+        ]);
+    }
 
         $validCodes = DB::table('user')
             ->whereNotNull('user_code')
@@ -575,7 +655,11 @@ class CoordinatorController extends Controller
             ->flip()
             ->toArray();
 
-        $projectMap = Project::with(['group.members.student'])->get()->keyBy('project_code');
+        $projects = Project::with('group.members.student')
+            ->where('status_project', '!=', 'withdrawn')->get();
+        $projectsById = $projects->keyBy('project_id');
+        $projectsByCode = $projects->groupBy('display_project_code');
+        $projectsByInternalCode = $projects->keyBy('project_code');
 
         $preview = [];
 
@@ -593,21 +677,37 @@ class CoordinatorController extends Controller
             $comm1    = $data['committee1_code'] ?? '';
             $comm2    = $data['committee2_code'] ?? '';
             $comm3    = $data['committee3_code'] ?? '';
+            $location = $data['exam_location'] ?? '';
 
             $errors  = [];
-            $project = $projectMap->get($projCode);
+            $projectId = $data['project_id'] ?? '';
+            $matches = $projectsByCode->get($projCode, collect());
+            $internalMatch = $projectsByInternalCode->get($projCode);
+            if ($internalMatch && !$matches->contains('project_id', $internalMatch->project_id)) {
+                $matches = $matches->concat([$internalMatch]);
+            }
+            $project = $projectId !== ''
+                ? $matches->firstWhere('project_id', $projectsById->get($projectId)?->project_id)
+                : ($matches->count() === 1 ? $matches->first() : null);
 
-            if (!$project) {
+            if (!$project && $projectId === '' && $matches->count() > 1) {
+                $errors[] = "รหัส '{$projCode}' ตรงกับหลายโครงงาน กรุณาระบุ project_id จากหน้าตารางสอบ";
+            } elseif (!$project) {
                 $errors[] = "ไม่พบโครงงาน '{$projCode}' ในระบบ";
             }
 
-            $parsedDt = null;
             if ($examDt) {
                 try {
                     $parsedDt = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $examDt);
+                    if (!$parsedDt || $parsedDt->format('Y-m-d H:i') !== $examDt) {
+                        $errors[] = "รูปแบบวันเวลาไม่ถูกต้อง '{$examDt}' (ใช้ YYYY-MM-DD HH:MM)";
+                    }
                 } catch (\Exception $e) {
                     $errors[] = "รูปแบบวันเวลาไม่ถูกต้อง '{$examDt}' (ใช้ YYYY-MM-DD HH:MM)";
                 }
+            }
+            if (mb_strlen($location) > 255) {
+                $errors[] = 'สถานที่สอบต้องไม่เกิน 255 ตัวอักษร';
             }
 
             foreach (['advisor_code' => $advisor, 'committee1_code' => $comm1, 'committee2_code' => $comm2, 'committee3_code' => $comm3] as $field => $code) {
@@ -623,9 +723,11 @@ class CoordinatorController extends Controller
             $preview[] = [
                 'line'            => $i + 2,
                 'project_code'    => $projCode,
+                'project_id'      => $project?->project_id,
                 'project_name'    => $project?->project_name ?? '-',
                 'members'         => $members,
                 'exam_datetime'   => $examDt,
+                'exam_location' => $location,
                 'advisor_code'    => $advisor,
                 'committee1_code' => $comm1,
                 'committee2_code' => $comm2,
@@ -655,13 +757,25 @@ class CoordinatorController extends Controller
         foreach ($preview as $row) {
             if (!$row['valid']) { $skipped++; continue; }
 
-            $project = Project::where('project_code', $row['project_code'])->first();
+            $project = Project::where('status_project', '!=', 'withdrawn')->find($row['project_id'] ?? null);
             if (!$project) { $skipped++; continue; }
 
-            if ($row['exam_datetime']) {
-                $project->update([
-                    'exam_datetime' => \Carbon\Carbon::createFromFormat('Y-m-d H:i', $row['exam_datetime']),
-                ]);
+            //อัปเดตวันที่สอบ 59-75
+            $updates = [];
+            if (!empty($row['exam_datetime'])) {
+                $updates['exam_datetime'] =
+                    \Carbon\Carbon::createFromFormat(
+                        'Y-m-d H:i',
+                        $row['exam_datetime']
+                    );
+            }
+
+            if (!empty($row['exam_location'])) {
+                $updates['exam_location'] = $row['exam_location'];
+            }
+
+            if (!empty($updates)) {
+                $project->update($updates);
             }
 
             $project->syncLecturers(

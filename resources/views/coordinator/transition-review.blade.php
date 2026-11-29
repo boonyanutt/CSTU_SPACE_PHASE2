@@ -8,6 +8,14 @@
     </a>
 
     <h3 class="mb-2">รายการที่ต้องพิจารณาการเปลี่ยนผ่าน CS403</h3>
+    @foreach(['success' => 'success', 'error' => 'danger'] as $message => $style)
+        @if(session($message))
+            <div class="alert alert-{{ $style }}" role="status">{{ session($message) }}</div>
+        @endif
+    @endforeach
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
     @if(auth('web')->user()?->isCoordinator() || auth('web')->user()?->isAdmin())
         <a class="btn btn-outline-primary mb-3" href="{{ route('coordinator.cs403.leave-requests.index') }}">
             คำขอออกจากกลุ่มและถอนรายวิชา (W)

@@ -114,6 +114,7 @@ class Cs403SoloRestartTest extends TestCase
             'email_std' => 'continuation@example.test',
             'password_std' => 'unused',
             'course_code' => 'CS403',
+            'grade_cs303' => 'A',
             'year' => 2569,
             'semester' => 1,
         ]);
@@ -250,6 +251,7 @@ class Cs403SoloRestartTest extends TestCase
             '2026_05_08_100005_create_subjects_table',
             '2026_06_03_104117_add_topic2_confirmation_fields_to_group_members_table',
             '2026_06_04_152913_create_user_activity_logs_table',
+            '2026_06_12_165658_add_grade_cs303_to_student_table',
             '2026_10_24_131658_create_student_enrollments_table',
             '2026_11_10_030219_create_group_transition_splits_table',
             '2026_11_26_000000_add_project_codes_to_group_transition_splits_table',

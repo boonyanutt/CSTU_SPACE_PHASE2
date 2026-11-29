@@ -16,7 +16,7 @@ class StudentController extends Controller
         }
 
         $myGroup = $student->currentGroup()
-            ->with(['members.student', 'latestProposal.lecturer', 'project'])
+            ->with(['members.student', 'latestProposal.lecturer', 'project.advisorLecturer.user', 'project.committeeLecturers.user'])
             ->first();
         
         // ดึงคำเชิญที่ค้างอยู่
