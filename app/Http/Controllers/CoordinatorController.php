@@ -540,106 +540,53 @@ class CoordinatorController extends Controller
 
  
     public function scheduleImportTemplate()
-    {
-        $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="schedule_import_template.csv"',
-        ];
-
-        $callback = function () {
-            $file = fopen('php://output', 'w');
-
-            // UTF-8 BOM เพื่อให้ Excel แสดงภาษาไทยได้
-            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
-
-            // Header เพิ่มคอลัมน์สถานที่สอบ
-            fputcsv($file, [
-                'project_code',
-                'exam_datetime',
-                'advisor_code',
-                'committee1_code',
-                'committee2_code',
-                'committee3_code',
-                'exam_location'
-            ]);
-
-            // ตัวอย่างโครงงานที่ 1
-            fputcsv($file, [
-                '68-1-01_kdc-r1',
-                '2025-05-20 09:00',
-                'SCH',
-                'JDO',
-                'SMY',
-                '',
-                'SC3-401'
-            ]);
-
-            // ตัวอย่างโครงงานที่ 2
-            fputcsv($file, [
-                '68-1-02_abc-r2',
-                '2025-05-20 10:00',
-                'SCH',
-                'KWT',
-                'JDO',
-                '',
-                'SC3-402'
-            ]);
-
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-
-    public function scheduleImportPreview(Request $request)
 {
-    // ตรวจสอบไฟล์ CSV และ TXT
+    $headers = [
+        'Content-Type' => 'text/csv; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="schedule_import_template.csv"',
+    ];
+
+    $callback = function () {
+        $file = fopen('php://output', 'w');
+
+        // UTF-8 BOM เพื่อให้ Excel แสดงภาษาไทยได้
+        fwrite($file, "\xEF\xBB\xBF");
+
+        // Header CSV
+        fputcsv($file, [
+            'project_code',
+            'exam_datetime',
+            'advisor_code',
+            'committee1_code',
+            'committee2_code',
+            'committee3_code',
+            'exam_location'
+        ], ',', '"', '');
+
+        fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
+}
+
+
+public function scheduleImportPreview(Request $request)
+{
+    // ตรวจสอบไฟล์ CSV
     $request->validate([
         'file' => 'required|file|mimes:csv,txt|max:5120',
     ]);
 
-    // อ่านไฟล์ตามประเภท
     $file = $request->file('file');
     $path = $file->getRealPath();
+
     $extension = strtolower($file->getClientOriginalExtension());
 
-    $rows = [];
-
-    if (in_array($extension, ['csv', 'txt'], true)) {
-
-        $handle = fopen($path, 'r');
-
-        if ($handle === false) {
-            return back()->withErrors([
-                'file' => 'ไม่สามารถอ่านไฟล์ได้',
-            ]);
-        }
-
-        while (($row = fgetcsv($handle)) !== false) {
-            $rows[] = $row;
-        }
-
-        fclose($handle);
-
-    } else {
-
+    if ($extension !== 'csv') {
         return back()->withErrors([
-            'file' => 'ประเภทไฟล์ไม่ถูกต้อง',
+            'file' => 'กรุณาอัปโหลดไฟล์ CSV เท่านั้น',
         ]);
     }
-
-    // อ่าน Header หลังอ่านไฟล์เสร็จ
-    public function scheduleImportPreview(Request $request) 
-    {
-    // ตรวจสอบไฟล์ CSV
-    $request->validate([
-        'file' => 'required|file|mimes:csv|extensions:csv|max:5120',
-    ]);
-
-    // อ่านไฟล์ CSV
-    $file = $request->file('file');
-    $path = $file->getRealPath();
 
     $rows = [];
     $handle = fopen($path, 'r');
@@ -650,7 +597,15 @@ class CoordinatorController extends Controller
         ]);
     }
 
-    while (($row = fgetcsv($handle)) !== false) {
+    // ตรวจสอบและข้าม UTF-8 BOM
+    $bom = fread($handle, 3);
+
+    if ($bom !== "\xEF\xBB\xBF") {
+        rewind($handle);
+    }
+
+    // อ่านข้อมูล CSV
+    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
         $rows[] = $row;
     }
 
@@ -677,6 +632,7 @@ class CoordinatorController extends Controller
         'committee1_code',
         'committee2_code',
         'committee3_code',
+        'exam_location',
     ];
 
     $missingHeaders = array_diff($requiredHeaders, $header);
