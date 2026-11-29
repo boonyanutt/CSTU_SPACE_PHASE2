@@ -24,6 +24,7 @@ use App\Http\Controllers\LecturerSubmissionController;
 use App\Http\Controllers\ExamScheduleController;
 use App\Http\Controllers\SubjectSummaryController;
 use App\Http\Controllers\AdminActivityLogController;
+use App\Http\Controllers\ScheduleExportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -173,6 +174,8 @@ Route::middleware('session.timeout')->group(function () {
             Route::get('import/template', [CoordinatorController::class, 'scheduleImportTemplate'])->name('import.template');
             Route::get('{project}/edit', [CoordinatorController::class, 'scheduleEdit'])->name('edit');
             Route::put('{project}', [CoordinatorController::class, 'scheduleUpdate'])->name('update');
+            Route::get('export/all', [ScheduleExportController::class, 'all'])->name('export.all');
+            Route::get('export/lecturer', [ScheduleExportController::class, 'byLecturer'])->name('export.lecturer');
         });
         
         // Evaluation
@@ -211,6 +214,7 @@ Route::middleware('session.timeout')->group(function () {
         // Menu/Dashboard
         Route::get('/', function() { return view('lecturer.menu'); })->name('menu');
         Route::get('/dashboard', [App\Http\Controllers\LecturerController::class, 'dashboard'])->name('dashboard');
+        Route::get('schedules/export', [ScheduleExportController::class, 'mine'])->name('schedules.export');
         
         // My Projects
         Route::get('/projects', [App\Http\Controllers\LecturerController::class, 'myProjects'])->name('projects.index');

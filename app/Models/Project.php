@@ -16,6 +16,7 @@ class Project extends Model
         'project_code',
         'exam_datetime',
         'exam_end_time',
+        'exam_location',  // เพิ่มสถานที่สอบ
         'student_type',
         'status_project',
         'project_type',
