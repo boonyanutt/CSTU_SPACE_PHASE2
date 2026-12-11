@@ -377,6 +377,10 @@ foreach ($preview as &$item) {
     $item['db_grade'] = null;
     continue;
 }
+        // ใช้เกรดจากฐานข้อมูลทั้งสำหรับแสดงใน Preview และตรวจสิทธิ์
+        $dbGrade = strtoupper(trim($existing->grade_cs303 ?? ''));
+        $item['db_grade'] = $dbGrade !== '' ? $dbGrade : null;
+
         // ตรวจว่านักศึกษาอยู่ในกลุ่ม CS403 แล้วหรือยัง
 $hasCS403Group = DB::table('group_members')
     ->join('groups', 'group_members.group_id', '=', 'groups.group_id')
@@ -389,10 +393,6 @@ if ($hasCS403Group) {
     $item['status'] = 'cs403_already_enrolled';
     continue;
 }
-        // ใช้เกรด CS303 จากฐานข้อมูล ไม่ใช่จากชีต CS403
-        $dbGrade = strtoupper(trim($existing->grade_cs303 ?? ''));
-        $item['db_grade'] = $dbGrade !== '' ? $dbGrade : null;
-
         $passingGrades = ['A', 'B+', 'B', 'C+', 'C'];
 
         if (!in_array($dbGrade, $passingGrades, true)) {

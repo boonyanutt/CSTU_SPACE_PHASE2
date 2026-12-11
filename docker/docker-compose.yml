@@ -18,7 +18,7 @@ services:
     environment:
       - DB_HOST=db
       - DB_USERNAME=root
-      - DB_PASSWORD=rootpassword
+      - "DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in the local env file}"
       - TZ=Asia/Bangkok
 
   # Nginx Web Server
@@ -45,9 +45,9 @@ services:
       - "3306:3306"
     environment:
       MYSQL_DATABASE: cstu_space
-      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in the local env file}"
       MYSQL_USER: laravel
-      MYSQL_PASSWORD: laravel
+      MYSQL_PASSWORD: "${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the local env file}"
       TZ: Asia/Bangkok
     volumes:
       - dbdata:/var/lib/mysql
@@ -67,7 +67,7 @@ services:
       PMA_HOST: db
       PMA_PORT: 3306
       PMA_USER: root
-      PMA_PASSWORD: rootpassword
+      PMA_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in the local env file}"
     networks:
       - cstu_space_network
     depends_on:
@@ -103,7 +103,7 @@ services:
     environment:
       - DB_HOST=db
       - DB_USERNAME=root
-      - DB_PASSWORD=rootpassword
+      - "DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in the local env file}"
       - TZ=Asia/Bangkok
     command: php artisan queue:work --tries=3
 

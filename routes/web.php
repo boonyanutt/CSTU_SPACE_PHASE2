@@ -106,7 +106,6 @@ Route::middleware(['auth:student', 'check.subject.access', 'session.timeout'])->
     // Group Invitation Management Routes
     Route::prefix('invitations')->name('invitations.')->group(function () {
         Route::get('/', [GroupInvitationController::class, 'index'])->name('index');
-        Route::post('/', [GroupInvitationController::class, 'store'])->name('store');
         Route::post('{invitation}/accept', [GroupInvitationController::class, 'accept'])->name('accept');
         Route::post('{invitation}/decline', [GroupInvitationController::class, 'decline'])->name('decline');
         Route::delete('{invitation}/cancel', [GroupInvitationController::class, 'cancel'])->name('cancel');
@@ -311,7 +310,7 @@ Route::middleware('session.timeout')->group(function () {
         Route::get('export/all',     [UserManagementController::class, 'exportAll'])->name('exportAll');
         
         // View details
-        Route::get('{user}', [UserManagementController::class, 'show'])->name('show');
+        Route::get('{user}', fn ($user) => redirect()->route('users.edit', $user))->name('show');
     });
 
     // ======================================
@@ -332,11 +331,15 @@ Route::middleware('session.timeout')->group(function () {
         Route::get('export/all', [StudentManagementController::class, 'exportAll'])->name('exportAll');
         // Import จาก Excel ต้นฉบับ (Admin only)
         Route::get('import-excel/form',    [StudentManagementController::class, 'importExcelForm'])->name('importExcelForm');
+        Route::get('import-excel/preview', function () {
+            session()->reflash();
+            return redirect()->route('students.importExcelForm');
+        });
         Route::post('import-excel/preview',[StudentManagementController::class, 'importExcelPreview'])->name('importExcelPreview');
         Route::post('import-excel/confirm',[StudentManagementController::class, 'importExcelConfirm'])->name('importExcelConfirm');
         
         // View details
-        Route::get('{student}', [StudentManagementController::class, 'show'])->name('show');
+        Route::get('{student}', fn ($student) => redirect()->route('students.edit', $student))->name('show');
     });
 
     // ======================================

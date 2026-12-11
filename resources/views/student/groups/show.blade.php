@@ -251,6 +251,9 @@
                                 </h6>
 
                                 <small class="text-muted">{{ $member->username_std }}</small>
+                                @if($group->subject_code === 'CS403' && $member->topic2_confirmation_status === 'confirmed' && $member->confirmation_remark)
+                                    <p class="small text-break mb-1">รายละเอียดการปรับขอบเขต: {{ $member->confirmation_remark }}</p>
+                                @endif
 
                                 @if($index === 0)
                                     <span class="badge bg-info ms-2">ผู้สร้างกลุ่ม</span>
@@ -274,10 +277,11 @@
     $group->awaitingTopic2Resolution()
     && auth()->guard('student')->check()
     && auth()->guard('student')->user()->username_std === $member->username_std
-    && $member->topic2_confirmation_status === 'pending'
+    && $group->canDeclineTopic2($member)
 )
 
                                     <div class="topic2-action-box mt-3">
+                                        @if($member->topic2_confirmation_status === 'pending')
 
                                         {{-- ตรวจสอบว่าเกรด CS303 ผ่าน C หรือไม่ --}}
                                         @if(auth()->guard('student')->user()->hasPassedCS303())
@@ -287,34 +291,13 @@
                                             {{-- ========================= --}}
 
                                             {{-- ยืนยันทำต่อหัวข้อเดิม --}}
-                                            <form method="POST"
-                                                action="{{ url('/groups/' . $group->group_id . '/topic2/confirm') }}">
-                                                @csrf
-
-                                                <button type="submit"
-                                                        class="btn btn-success btn-sm w-100 mb-2">
-                                                    <i class="bi bi-check-circle me-1"></i>
-                                                    ยืนยันทำต่อหัวข้อเดิม
-                                                </button>
-                                            </form>
-
-
-                                            {{-- ========================= --}}
-                                            {{-- ไม่ดำเนินการต่อ --}}
-                                            {{-- ========================= --}}
-
-                                            {{-- ให้นำ form เดิมของ
-                                                "เลือกเหตุผลที่ไม่ดำเนินการต่อ"
-                                                และปุ่ม "ไม่ดำเนินการต่อ"
-                                                มาไว้ตรงนี้
-                                            --}}
+                                            @include('student.groups.topic2-confirm-form', ['topic2Group' => $group])
 
 
                                         @else
 
                                             {{-- ========================= --}}
                                             {{-- เกรดต่ำกว่า C --}}
-                                            {{-- แสดงข้อความอย่างเดียว --}}
                                             {{-- ========================= --}}
 
                                             <div class="alert alert-danger py-2 mb-0">
@@ -323,6 +306,9 @@
                                             </div>
 
                                         @endif
+                                        @endif
+
+                                        @include('student.groups.topic2-reject-form', ['topic2Group' => $group, 'topic2Member' => $member])
 
                                     </div>
 
@@ -447,7 +433,11 @@
                                         ];
                                         $status = $statusMap[$group->project->status_project] ?? ['text' => $group->project->status_project, 'class' => 'secondary'];
                                     @endphp
-                                    <span class="badge bg-{{ $status['class'] }}">{{ $status['text'] }}</span>
+                                    @php
+                                        $viewerMember = $group->members->firstWhere('username_std', auth('student')->user()?->username_std);
+                                        $topic2Label = $group->topic2ProgressLabel($viewerMember);
+                                    @endphp
+                                    <span class="badge bg-{{ $group->awaitingTopic2Resolution() ? 'secondary' : $status['class'] }}">{{ $topic2Label ?? $status['text'] }}</span>
                                 </div>
                             </div>
                             

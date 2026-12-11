@@ -334,7 +334,7 @@
                         </h5>
                         
                         <div class="d-flex gap-2 flex-wrap">
-                            @if($group->members->count() < 2)
+                            @if(\Illuminate\Support\Facades\Route::has('invitations.store') && $group->members->count() < 2)
                                 <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#inviteMemberModal">
                                     <i class="bi bi-person-plus-fill me-2"></i>เชิญสมาชิกเพิ่ม
                                 </button>
@@ -350,6 +350,7 @@
         </div>
     </div>
 
+    @if(\Illuminate\Support\Facades\Route::has('invitations.store'))
     <!-- Invite Member Modal -->
     <div class="modal fade" id="inviteMemberModal" tabindex="-1" aria-labelledby="inviteMemberModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -392,6 +393,8 @@
             </div>
         </div>
     </div>
+
+    @endif
 
     <!-- Leave Group Modal -->
     <div class="modal fade" id="leaveGroupModal" tabindex="-1" aria-labelledby="leaveGroupModalLabel" aria-hidden="true">

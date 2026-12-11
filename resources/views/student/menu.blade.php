@@ -481,7 +481,7 @@
 
         <!-- Alerts -->
         @if($student->course_code === 'CS403')
-            <a class="btn btn-light mb-3" href="{{ route('student.cs403.leave-requests.index') }}">คำขอออกจากกลุ่มและถอนรายวิชา CS403</a>
+            <a class="btn btn-light mb-3" href="{{ route('student.cs403.leave-requests.index') }}">คำขอออกจากกลุ่ม CS403</a>
         @endif
         @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -662,9 +662,9 @@
                         <div class="mb-3">
                             <strong>สถานะการยืนยัน:</strong>
                             @if($topic2Status === 'confirmed')
-                                <span class="badge bg-success">ยืนยันทำต่อแล้ว</span>
+                                <span class="badge bg-success">{{ $myGroup->topic2ProgressLabel($currentMember) }}</span>
                             @elseif($topic2Status === 'rejected')
-                                <span class="badge bg-danger">ไม่ดำเนินโครงงานต่อ</span>
+                                <span class="badge bg-danger">{{ $myGroup->topic2ProgressLabel($currentMember) }}</span>
                             @else
                                 <span class="badge bg-warning text-dark">รอการยืนยัน</span>
                             @endif
@@ -672,20 +672,20 @@
 
                         @if($topic2Status === 'pending')
                             @if($student->hasPassedCS303())
-                                <form method="POST" action="{{ route('groups.topic2.confirm', $myGroup) }}" class="mb-3">
-                                    @csrf
-                                    <button type="submit" class="btn btn-success"><i class="bi bi-check-circle me-2"></i>ยืนยันทำโปรเจกต์ต่อ</button>
-                                </form>
+                                @include('student.groups.topic2-confirm-form', ['topic2Group' => $myGroup])
                             @else
                                 <div class="alert alert-danger mb-3">ไม่สามารถยืนยันทำโปรเจกต์ต่อได้ เนื่องจากเกรด CS303 ต่ำกว่า C หรือยังไม่มีเกรด</div>
                             @endif
                         @endif
+                        @if($myGroup->canDeclineTopic2($currentMember))
+                            @include('student.groups.topic2-reject-form', ['topic2Group' => $myGroup, 'topic2Member' => $currentMember])
+                        @endif
 
                         @endif
                         <div class="d-flex gap-2 flex-wrap mb-3">
-                            <a href="{{ route('groups.show', $myGroup) }}" class="btn btn-light">?????????????????</a>
+                            <a href="{{ route('groups.show', $myGroup) }}" class="btn btn-light">ดูรายละเอียด</a>
                             @if($myGroup->subject_code !== 'CS403' || $myGroup->status_group !== 'approved')
-                                <button type="button" class="btn btn-danger" onclick="confirmLeaveGroup()">???????????</button>
+                                <button type="button" class="btn btn-danger" onclick="confirmLeaveGroup()">ออกจากกลุ่ม</button>
                             @endif
                         </div>
                         <details class="project-details">
@@ -756,7 +756,7 @@
                                     <strong>สถานะโครงงาน</strong>
                                     <p>
                                         <span class="badge bg-info">
-                                            {{ $myGroup->project->status_project ?? '-' }}
+                                            {{ $myGroup->topic2ProgressLabel($currentMember) ?? $myGroup->project?->status_project ?? '-' }}
                                         </span>
                                     </p>
                                 </div>

@@ -18,7 +18,7 @@
     @endif
     @if(auth('web')->user()?->isCoordinator() || auth('web')->user()?->isAdmin())
         <a class="btn btn-outline-primary mb-3" href="{{ route('coordinator.cs403.leave-requests.index') }}">
-            คำขอออกจากกลุ่มและถอนรายวิชา (W)
+            คำขอออกจากกลุ่ม CS403
             @if($pendingLeaveRequests > 0)
                 <span class="badge bg-danger ms-2">รอพิจารณา {{ $pendingLeaveRequests }} รายการ</span>
             @endif

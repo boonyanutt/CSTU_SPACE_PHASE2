@@ -1,3 +1,7 @@
+> สำหรับการติดตั้งใหม่ ให้คัดลอก `.env.docker` ไปเป็น `.env` ที่รากโปรเจกต์ กำหนด `DB_PASSWORD` และ `MYSQL_APP_PASSWORD` เป็นค่าที่สร้างสำหรับเครื่องของตนเอง โดยรันคำสั่ง Compose จากโฟลเดอร์ `docker` หลังเริ่มบริการให้สร้าง `APP_KEY` สำหรับการติดตั้งใหม่ และใช้ `php artisan migrate --seed` เพื่อสร้าง schema และข้อมูลอ้างอิง บัญชีผู้ดูแลต้องจัดเตรียมแยกจากข้อมูลอ้างอิง สำหรับระบบเดิมให้ใช้ค่าเดิมของฐานข้อมูลและ `APP_KEY` ในไฟล์ท้องถิ่นเพื่อรักษาการใช้งานเดิม
+>
+> การปิดบริการตามปกติให้ใช้ `docker compose --env-file ../.env down` เพื่อเก็บ volume ฐานข้อมูลไว้
+
 # Docker Setup for CSTU_SPACE Laravel Application
 
 ## Prerequisites
@@ -27,13 +31,13 @@ cp ../.env.docker ../.env
 
 ### 3. Build and Start Services
 ```bash
-docker-compose up -d --build
+docker compose --env-file ../.env up -d --build
 ```
 
 ### 4. Install Dependencies and Setup Laravel
 ```bash
 # Enter the app container
-docker-compose exec app bash
+docker compose --env-file ../.env exec app bash
 
 # Inside the container:
 composer install
@@ -52,47 +56,41 @@ php artisan storage:link
 
 ### Start Services
 ```bash
-docker-compose up -d
+docker compose --env-file ../.env up -d
 ```
 
 ### Stop Services
 ```bash
-docker-compose down
+docker compose --env-file ../.env down
 ```
 
 ### View Logs
 ```bash
-docker-compose logs -f app
-docker-compose logs -f webserver
-docker-compose logs -f db
+docker compose --env-file ../.env logs -f app
+docker compose --env-file ../.env logs -f webserver
+docker compose --env-file ../.env logs -f db
 ```
 
 ### Execute Commands in App Container
 ```bash
-docker-compose exec app php artisan migrate
-docker-compose exec app php artisan tinker
-docker-compose exec app composer install
+docker compose --env-file ../.env exec app php artisan migrate
+docker compose --env-file ../.env exec app php artisan tinker
+docker compose --env-file ../.env exec app composer install
 ```
 
 ### Database Access
 ```bash
 # Access MySQL directly
-docker-compose exec db mysql -u root -prootpassword cstu_space
+
 ```
 
-### Reset Everything
-```bash
-# Stop and remove all containers, networks, and volumes
-docker-compose down -v
-docker-compose up -d --build
-```
-
+#
 ## Database Configuration
 - **Host**: db (internal) / localhost (external)
 - **Port**: 3306
 - **Database**: cstu_space
 - **Username**: root
-- **Password**: rootpassword
+- **Password**: ใช้ค่าที่กำหนดในไฟล์ `.env` ของเครื่อง
 
 ## Development Workflow
 
@@ -110,19 +108,19 @@ The queue worker runs automatically and processes jobs from the Redis queue.
 ### Permission Issues
 ```bash
 sudo chown -R $USER:$USER .
-docker-compose exec app chown -R www-data:www-data storage bootstrap/cache
+docker compose --env-file ../.env exec app chown -R www-data:www-data storage bootstrap/cache
 ```
 
 ### Clear Laravel Caches
 ```bash
-docker-compose exec app php artisan config:clear
-docker-compose exec app php artisan cache:clear
-docker-compose exec app php artisan view:clear
+docker compose --env-file ../.env exec app php artisan config:clear
+docker compose --env-file ../.env exec app php artisan cache:clear
+docker compose --env-file ../.env exec app php artisan view:clear
 ```
 
 ### Rebuild Containers
 ```bash
-docker-compose down
-docker-compose build --no-cache
-docker-compose up -d
+docker compose --env-file ../.env down
+docker compose --env-file ../.env build --no-cache
+docker compose --env-file ../.env up -d
 ```

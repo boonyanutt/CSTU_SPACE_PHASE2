@@ -221,7 +221,7 @@
                 @else
                 <div class="alert alert-warning border-0 rounded-3 small mb-3">
                     <i class="bi bi-exclamation-triangle me-1"></i>
-                    นักศึกษาทุกคนในไฟล์มีในระบบแล้ว ไม่มีรายการใหม่
+                    ไม่มีรายการที่พร้อมยืนยัน โปรดดูเหตุผลในคอลัมน์สถานะของแต่ละแถว
                 </div>
                 @endif
 
@@ -269,7 +269,7 @@
 
     @if($item['status'] === 'cs403_already_enrolled')
 
-    <span class="status-pill pill-match">
+    <span class="status-pill pill-exists">
         ✓ ลงทะเบียน CS403 แล้ว
     </span>
 
@@ -365,7 +365,7 @@
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                        {{ $item['grade_cs303'] ?? '-' }}
+                                        {{ ($item['course_code'] === 'CS403' ? ($item['db_grade'] ?? null) : ($item['grade_cs303'] ?? null)) ?? '-' }}
                                     </td>
                                 <td>
                                     <span class="type-pill {{ $item['student_type'] === 's' ? 'type-s' : 'type-r' }}">

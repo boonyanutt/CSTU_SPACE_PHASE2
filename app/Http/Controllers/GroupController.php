@@ -366,7 +366,7 @@ return redirect()->route('student.menu')->with('success', $message);
             return redirect()->route('student.menu')->with('error', 'เกิดข้อผิดพลาดในการออกจากกลุ่ม: ' . $e->getMessage());
         }
     }
-  public function confirmTopic2(Group $group)
+  public function confirmTopic2(Request $request, Group $group)
 {
     $student = Auth::guard('student')->user();
 
@@ -374,7 +374,10 @@ return redirect()->route('student.menu')->with('success', $message);
         return back()->with('error', '?????????????????????????????? ????????????? CS303 ??????? C');
     }
 
-    return DB::transaction(function () use ($group, $student) {
+    $data = $request->validate(['scope_adjustment' => 'nullable|string|max:1000']);
+    $scope = $data['scope_adjustment'] ?? null;
+
+    return DB::transaction(function () use ($group, $student, $scope) {
     $group = Group::lockForUpdate()->findOrFail($group->group_id);
     $member = GroupMember::where('group_id', $group->group_id)
         ->where('username_std', $student->username_std)
@@ -404,7 +407,7 @@ return redirect()->route('student.menu')->with('success', $message);
     $member->update([
         'topic2_confirmation_status' => 'confirmed',
         'topic2_confirmed_at' => now(),
-        'confirmation_remark' => null,
+        'confirmation_remark' => $scope,
     ]);
     $group->activateTopic2();
 
@@ -428,7 +431,7 @@ return redirect()->route('student.menu')->with('success', $message);
             'username_std' => $student->username_std,
             'topic2_confirmation_status' => 'confirmed',
             'topic2_confirmed_at' => $member->topic2_confirmed_at,
-            'confirmation_remark' => null,
+            'confirmation_remark' => $scope,
         ],
 
         'ip_address' => request()->ip(),
@@ -460,15 +463,18 @@ public function rejectTopic2(Request $request, Group $group)
     }
 
     // ป้องกันการเปลี่ยนสถานะซ้ำ
-    if ($member->topic2_confirmation_status !== 'pending') {
+    if (!$group->canDeclineTopic2($member)) {
         return redirect()->back()
             ->with('error', 'คุณได้ดำเนินการยืนยันไปแล้ว');
     }
     $request->validate([
     'confirmation_remark' => 'required|string|max:1000',
+    'other_remark' => 'required_if:confirmation_remark,อื่น ๆ|nullable|string|max:1000',
 ]);
 
-$remark = $request->confirmation_remark;
+$remark = $request->confirmation_remark === 'อื่น ๆ'
+    ? $request->other_remark
+    : $request->confirmation_remark;
 
     $oldValues = [
         'topic2_confirmation_status' => $member->topic2_confirmation_status,

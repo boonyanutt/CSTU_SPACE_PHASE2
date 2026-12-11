@@ -1,3 +1,7 @@
+> สำหรับการติดตั้งใหม่ ให้คัดลอก `.env.docker` ไปเป็น `.env` ที่รากโปรเจกต์ กำหนด `DB_PASSWORD` และ `MYSQL_APP_PASSWORD` เป็นค่าที่สร้างสำหรับเครื่องของตนเอง โดยรันคำสั่ง Compose จากโฟลเดอร์ `docker` หลังเริ่มบริการให้สร้าง `APP_KEY` สำหรับการติดตั้งใหม่ และใช้ `php artisan migrate --seed` เพื่อสร้าง schema และข้อมูลอ้างอิง บัญชีผู้ดูแลต้องจัดเตรียมแยกจากข้อมูลอ้างอิง สำหรับระบบเดิมให้ใช้ค่าเดิมของฐานข้อมูลและ `APP_KEY` ในไฟล์ท้องถิ่นเพื่อรักษาการใช้งานเดิม
+>
+> การปิดบริการตามปกติให้ใช้ `docker compose --env-file ../.env down` เพื่อเก็บ volume ฐานข้อมูลไว้
+
 # CSTU Space — ระบบจัดการโครงงานนักศึกษา
 
 > **Branch:** `CSTU-SPACE-dev` — development branch สำหรับฟีเจอร์ใหม่และการทดสอบ
@@ -91,30 +95,30 @@ cp .env.docker .env
 
 ```bash
 cd docker
-docker-compose run --rm app composer install
+docker compose --env-file ../.env run --rm app composer install
 ```
 
 ### 3. Generate App Key
 
 ```bash
-docker-compose run --rm app php artisan key:generate
+docker compose --env-file ../.env run --rm app php artisan key:generate
 ```
 
 ### 4. Start Containers
 
 ```bash
-docker-compose up -d
+docker compose --env-file ../.env up -d
 ```
 
 ### 5. Run Migrations & Seed
 
 ```bash
 # สร้างตารางทั้งหมดและใส่ข้อมูลเริ่มต้น (รวม evaluation_criteria)
-docker-compose exec app php artisan migrate:fresh --seed
+docker compose --env-file ../.env exec app php artisan migrate --seed
 
 # Fix permissions
-docker-compose exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-docker-compose exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+docker compose --env-file ../.env exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+docker compose --env-file ../.env exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 ```
 
 ### 6. เข้าใช้งาน
@@ -127,26 +131,30 @@ docker-compose exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstr
 
 ---
 
-## Default Login Accounts
+## เข้าสู่ระบบด้วยบัญชีมหาวิทยาลัยธรรมศาสตร์
 
-> **หมายเหตุ:** บัญชีเหล่านี้สร้างโดย seeder สำหรับพัฒนาและทดสอบเท่านั้น
+ขอ `TU_API_KEY` จากผู้ดูแลแชนแนลของโครงงานผ่านช่องทางส่วนตัว หากยังระบุผู้ดูแลไม่ได้ ให้ประสานอาจารย์ที่ปรึกษาหรือ [ICT TU](https://ict.tu.ac.th/) สำหรับบริการ Authentication / AD verify ใส่ค่าที่ได้รับใน `.env` ของเครื่อง และให้ผู้ดูแลระบบจัดเตรียมบัญชีและบทบาทในระบบด้วยชื่อผู้ใช้เดียวกับบัญชี TU
 
-### Staff / Admin / Lecturer
+หลังตั้งค่า ให้รัน `docker compose --env-file ../.env exec app php artisan optimize:clear` จากโฟลเดอร์ `docker` แล้วทดสอบเข้าระบบด้วยบัญชี TU ของตนเอง หน้าเข้าสู่ระบบอ่านคีย์จาก environment โดยตรง สำหรับการติดตั้งนี้จึงให้คง config cache ว่างไว้
 
-| Role | Username | Password |
-|---|---|---|
-| Admin | `admin` | `admin123` |
-| Coordinator | `coordinator` | `coordinator123` |
-| Lecturer (ตัวอย่าง) | `ckasidit` | `kdc2025` |
-| Staff | `staff` | `staff123` |
+## บัญชีผู้ดูแลสำหรับการติดตั้งใหม่
 
-### นักศึกษา
+Seeder มาตรฐานเตรียมบทบาท รายวิชา และเกณฑ์การประเมิน ให้สร้างบัญชีผู้ดูแลในฐานข้อมูลสำหรับพัฒนาด้วย `docker compose --env-file ../.env exec app php artisan tinker` แล้วใช้คำสั่งต่อไปนี้ โดยกำหนดชื่อผู้ใช้ อีเมล และรหัสผ่านของตนเองก่อนรัน
 
-| Username | Password |
-|---|---|
-| `student` | `student123` |
+```php
+App\Models\User::create([
+    'username_user' => 'local-admin',
+    'user_code' => 'LOCAL_ADMIN',
+    'firstname_user' => 'Local',
+    'lastname_user' => 'Administrator',
+    'email_user' => 'admin@example.test',
+    'password_user' => Illuminate\Support\Facades\Hash::make('replace-before-running'),
+    'role' => 32768,
+]);
+```
 
----
+ตรวจปีการศึกษา ภาคเรียน และช่วงเปิดใช้งานของ CS303 และ CS403 ให้ตรงกับรอบที่จะทดสอบผ่านเมนูจัดการรายวิชา
+
 
 ## Database
 
@@ -169,13 +177,13 @@ docker-compose exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstr
 cd docker
 
 # Fresh reset (ลบทุก table แล้วสร้างใหม่ + seed)
-docker-compose exec app php artisan migrate:fresh --seed
+docker compose --env-file ../.env exec app php artisan migrate --seed
 
 # รัน migration ใหม่ที่ยังไม่ได้รัน
-docker-compose exec app php artisan migrate
+docker compose --env-file ../.env exec app php artisan migrate
 
 # ดูสถานะ migration
-docker-compose exec app php artisan migrate:status
+docker compose --env-file ../.env exec app php artisan migrate:status
 ```
 
 ### Seeder Commands
@@ -184,12 +192,12 @@ docker-compose exec app php artisan migrate:status
 cd docker
 
 # รัน seeder ทั้งหมด
-docker-compose exec app php artisan db:seed
+docker compose --env-file ../.env exec app php artisan db:seed
 
 # รัน seeder เฉพาะตัว
-docker-compose exec app php artisan db:seed --class=UserTableSeeder
-docker-compose exec app php artisan db:seed --class=SubjectSeeder
-docker-compose exec app php artisan db:seed --class=EvaluationCriteriaSeeder
+
+docker compose --env-file ../.env exec app php artisan db:seed --class=SubjectSeeder
+docker compose --env-file ../.env exec app php artisan db:seed --class=EvaluationCriteriaSeeder
 ```
 
 **Seeder ที่มี:**
@@ -198,8 +206,8 @@ docker-compose exec app php artisan db:seed --class=EvaluationCriteriaSeeder
 |---|---|
 | `RelationshipWithProjectsSeeder` | บทบาทอาจารย์ 4 ประเภท (Advisor, Committee, Co-Advisor-Int/Ext) |
 | `UserRoleSeeder` | Role definitions 8 รายการ |
-| `UserTableSeeder` | Admin, Coordinator, Staff + อาจารย์ 19 ท่าน |
-| `StudentTableSeeder` | นักศึกษาทดสอบ 9 คน |
+
+
 | `SubjectSeeder` | CS303 และ CS403 |
 | `EvaluationCriteriaSeeder` | เกณฑ์คะแนนสำหรับ CS303 และ CS403 |
 
@@ -211,22 +219,22 @@ docker-compose exec app php artisan db:seed --class=EvaluationCriteriaSeeder
 cd docker
 
 # Start / Stop / Restart
-docker-compose up -d
-docker-compose stop
-docker-compose restart app
+docker compose --env-file ../.env up -d
+docker compose --env-file ../.env stop
+docker compose --env-file ../.env restart app
 
 # ดู logs
-docker-compose logs -f app
-docker-compose logs -f webserver
+docker compose --env-file ../.env logs -f app
+docker compose --env-file ../.env logs -f webserver
 
 # เข้า shell ของ container
-docker-compose exec app bash
+docker compose --env-file ../.env exec app bash
 
 # Stop + ลบ container (เก็บ data volume)
-docker-compose down
+docker compose --env-file ../.env down
 
 # Stop + ลบทุกอย่างรวม data (⚠️ ข้อมูลหาย)
-docker-compose down -v
+
 ```
 
 ---
@@ -237,10 +245,10 @@ docker-compose down -v
 cd docker
 
 # Clear ทุก cache (ใช้บ่อยระหว่าง dev)
-docker-compose exec app php artisan optimize:clear
+docker compose --env-file ../.env exec app php artisan optimize:clear
 
 # Cache สำหรับ production
-docker-compose exec app php artisan optimize
+docker compose --env-file ../.env exec app php artisan view:cache
 ```
 
 ---
@@ -252,28 +260,28 @@ docker-compose exec app php artisan optimize
 copy .env.docker .env   # Windows
 cp .env.docker .env     # Linux/Mac
 cd docker
-docker-compose exec app php artisan key:generate
-docker-compose exec app php artisan optimize:clear
-docker-compose restart app
+docker compose --env-file ../.env exec app php artisan key:generate
+docker compose --env-file ../.env exec app php artisan optimize:clear
+docker compose --env-file ../.env restart app
 ```
 
 ### Permission Denied (storage)
 ```bash
 cd docker
-docker-compose exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-docker-compose exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+docker compose --env-file ../.env exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+docker compose --env-file ../.env exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 ```
 
 ### vendor/autoload.php not found
 ```bash
 cd docker
-docker-compose run --rm app composer install
+docker compose --env-file ../.env run --rm app composer install
 ```
 
 ### Database error / ตาราง missing
 ```bash
 cd docker
-docker-compose exec app php artisan migrate:fresh --seed
+docker compose --env-file ../.env exec app php artisan migrate --seed
 ```
 
 ### Port 80 ถูกใช้อยู่
@@ -286,12 +294,12 @@ ports:
 ### Reset ทุกอย่าง (Fresh Install)
 ```bash
 cd docker
-docker-compose down -v
-docker-compose run --rm app composer install
-docker-compose up -d
-docker-compose exec app php artisan migrate:fresh --seed
-docker-compose exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-docker-compose exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+
+docker compose --env-file ../.env run --rm app composer install
+docker compose --env-file ../.env up -d
+docker compose --env-file ../.env exec app php artisan migrate --seed
+docker compose --env-file ../.env exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+docker compose --env-file ../.env exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 ```
 
 ---
@@ -308,7 +316,7 @@ DB_HOST=db
 DB_PORT=3306
 DB_DATABASE=cstu_space
 DB_USERNAME=root
-DB_PASSWORD=rootpassword
+DB_PASSWORD=<local-db-password>
 
 # Cache & Session (ไม่ต้องใช้ Redis)
 CACHE_STORE=file
@@ -324,16 +332,16 @@ QUEUE_CONNECTION=database
 cd docker
 
 # Artisan tinker
-docker-compose exec app php artisan tinker
+docker compose --env-file ../.env exec app php artisan tinker
 
 # ดู routes ทั้งหมด
-docker-compose exec app php artisan route:list
+docker compose --env-file ../.env exec app php artisan route:list
 
 # Laravel version
-docker-compose exec app php artisan --version
+docker compose --env-file ../.env exec app php artisan --version
 
 # เข้า MySQL โดยตรง
-docker-compose exec db mysql -u root -prootpassword cstu_space
+
 ```
 
 ---

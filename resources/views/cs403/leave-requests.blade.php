@@ -1,9 +1,13 @@
 @extends(!empty($review) ? 'layouts.app' : 'layouts.student')
 
+@section('title', 'คำขอออกจากกลุ่ม CS403')
+
 @section('content')
 <div class="container py-4">
-    <a href="{{ !empty($review) ? route('coordinator.transition-review') : route('student.menu') }}" class="btn btn-outline-secondary mb-3">ย้อนกลับ</a>
-    <h3 class="mb-3">คำขอออกจากกลุ่มและถอนรายวิชา CS403</h3>
+    @if(!empty($review))
+        <a href="{{ route('coordinator.transition-review') }}" class="btn btn-outline-secondary mb-3">ย้อนกลับ</a>
+    @endif
+    <h3 class="mb-3 {{ empty($review) ? 'text-white' : '' }}">คำขอออกจากกลุ่ม CS403</h3>
     @foreach(['success' => 'success', 'error' => 'danger'] as $key => $style)
         @if(session($key))
             <div class="alert alert-{{ $style }}">{{ session($key) }}</div>
@@ -16,15 +20,14 @@
     @if($canRequest ?? false)
         <form method="POST" action="{{ route('student.cs403.leave-requests.store') }}" class="card card-body mb-4">
             @csrf
-            <label for="kind" class="form-label">ประเภทคำขอ</label>
-            <select name="kind" id="kind" class="form-select mb-3" required>
-                <option value="leave" @selected(old('kind') === 'leave')>ออกจากกลุ่ม แต่ยังเรียน CS403</option>
-                <option value="withdraw" @selected(old('kind') === 'withdraw')>ถอนรายวิชา CS403 (W)</option>
-            </select>
             <label for="reason" class="form-label">เหตุผล</label>
             <textarea name="reason" id="reason" maxlength="1000" class="form-control mb-3" required>{{ old('reason') }}</textarea>
             <button class="btn btn-primary align-self-start">ส่งคำขอ</button>
         </form>
+    @elseif(empty($review))
+        <div class="alert alert-warning mb-4">
+            ยื่นคำขอออกจากกลุ่มได้เมื่อคุณอยู่ในกลุ่ม CS403 ที่มีโครงงานยืนยันแล้ว
+        </div>
     @endif
 
     @php($statusLabels = ['pending' => 'รอพิจารณา', 'approved' => 'อนุมัติ', 'rejected' => 'ไม่อนุมัติ', 'cancelled' => 'ยกเลิกแล้ว'])
@@ -63,7 +66,9 @@
                         @csrf
                         <label class="form-label" for="decision-reason-{{ $item->id }}">เหตุผลการพิจารณา (ต้องระบุเมื่อไม่อนุมัติ)</label>
                         <textarea id="decision-reason-{{ $item->id }}" name="decision_reason" maxlength="1000" class="form-control mb-2"></textarea>
-                        <button class="btn btn-success" name="decision" value="approved">อนุมัติ</button>
+                        @if($item->kind === 'leave')
+                            <button class="btn btn-success" name="decision" value="approved">อนุมัติ</button>
+                        @endif
                         <button class="btn btn-outline-danger" name="decision" value="rejected">ไม่อนุมัติ</button>
                     </form>
                 @else
@@ -75,7 +80,7 @@
             @endif
         </article>
     @empty
-        <p class="text-muted">ยังไม่มีคำขอ</p>
+        <p class="{{ empty($review) ? 'text-light' : 'text-muted' }}">ยังไม่มีคำขอ</p>
     @endforelse
     {{ $requests->links() }}
 </div>

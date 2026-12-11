@@ -241,7 +241,8 @@ class CoordinatorController extends Controller
             ->orderBy('groups.group_id', 'asc')
             ->orderBy('projects.project_code', 'asc')
             ->select('projects.*')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         $statuses  = ['pending', 'approved', 'in_progress', 'submitted', 'late_submission', 'passed', 'failed', 'rejected', 'withdrawn'];
         $years     = DB::table('groups')->distinct()->orderBy('year', 'desc')->pluck('year');
@@ -418,8 +419,13 @@ class CoordinatorController extends Controller
 
         $years = DB::table('groups')->distinct()->orderBy('year', 'desc')->pluck('year');
 
+        $lecturers = User::whereRaw('(role & ?) != 0', [8192])
+            ->orderBy('firstname_user')
+            ->orderBy('lastname_user')
+            ->get(['user_code', 'firstname_user', 'lastname_user']);
+
         return view('coordinator.schedules.index', compact(
-            'projects', 'totalCount', 'withExam', 'withoutExam', 'years'
+            'projects', 'totalCount', 'withExam', 'withoutExam', 'years', 'lecturers'
         ));
     }
 
@@ -1215,23 +1221,7 @@ public function scheduleImportPreview(Request $request)
             /*
              * แปลงคะแนนเป็นเกรด
              */
-            if ($finalScore >= 90) {
-                $grade = 'A';
-            } elseif ($finalScore >= 85) {
-                $grade = 'B+';
-            } elseif ($finalScore >= 80) {
-                $grade = 'B';
-            } elseif ($finalScore >= 70) {
-                $grade = 'C+';
-            } elseif ($finalScore >= 60) {
-                $grade = 'C';
-            } elseif ($finalScore >= 55) {
-                $grade = 'D+';
-            } elseif ($finalScore >= 50) {
-                $grade = 'D';
-            } else {
-                $grade = 'F';
-            }
+            $grade = ProjectEvaluation::gradeForScore($finalScore);
 
             /*
              * บันทึกลง student.grade_cs303

@@ -365,6 +365,9 @@
                 <div class="flex-fill" style="min-width:0;">
                     <div class="fw-semibold small text-dark">{{ ($member->student->firstname_std ?? 'N/A') . ' ' . ($member->student->lastname_std ?? '') }}</div>
                     <code class="text-muted" style="font-size:.72rem;">{{ $member->username_std }}</code>
+                    @if($group->subject_code === 'CS403' && $member->topic2_confirmation_status === 'confirmed' && $member->confirmation_remark)
+                        <div class="small text-break">รายละเอียดการปรับขอบเขต: {{ $member->confirmation_remark }}</div>
+                    @endif
                 </div>
                 <div class="text-end" style="min-width:140px;">
                     <div class="text-muted small text-truncate">{{ $member->student->email_std ?? '—' }}</div>

@@ -112,6 +112,40 @@ class Group extends Model
                 ->orWhere('topic2_confirmation_status', '!=', 'confirmed'))->exists();
     }
 
+    public function canDeclineTopic2(?GroupMember $member): bool
+    {
+        if (!$member || !$this->awaitingTopic2Resolution()) {
+            return false;
+        }
+
+        return $member->topic2_confirmation_status === 'pending'
+            || ($member->topic2_confirmation_status === 'confirmed'
+                && $this->members->contains('topic2_confirmation_status', 'rejected'));
+    }
+
+    public function topic2ProgressLabel(?GroupMember $member): ?string
+    {
+        if ($this->awaitingTopic2Resolution()) {
+            return match ($member?->topic2_confirmation_status) {
+                'rejected' => 'ไม่ทำหัวข้อเดิมต่อ · รอผู้ประสานงาน',
+                'confirmed' => $this->canDeclineTopic2($member)
+                    ? 'ยืนยันทำต่อแล้ว · รอผู้ประสานงาน'
+                    : 'ยืนยันทำต่อแล้ว · รอสมาชิก',
+                default => 'รอยืนยันทำหัวข้อเดิมต่อ',
+            };
+        }
+
+        if ($this->subject_code !== 'CS403') {
+            return null;
+        }
+
+        return match ($this->project?->status_project) {
+            'not_proposed' => 'รอเสนอหัวข้อใหม่',
+            'in_progress' => 'กำลังดำเนินการ CS403',
+            default => null,
+        };
+    }
+
     public function activateTopic2(): void
     {
         if (!$this->canActivateTopic2()) {

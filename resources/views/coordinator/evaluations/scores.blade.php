@@ -454,7 +454,15 @@
                     <div class="mx">/{{ $criteria->getAdvisorMax() }}</div>
                 </div>
             </div>
-            @if($project->group?->subject_code === 'CS403')
+            @if($project->group?->subject_code === 'CS303')
+                <div class="border-top px-3 py-2 text-end">
+                    @if($isDone)
+                        <span>เกรดที่คำนวณได้ <strong class="badge bg-primary">{{ \App\Models\ProjectEvaluation::gradeForScore($fs) }}</strong></span>
+                    @else
+                        <span class="text-muted">รอคะแนนครบเพื่อคำนวณเกรด</span>
+                    @endif
+                </div>
+            @elseif($project->group?->subject_code === 'CS403')
                 @php($savedGrade = $savedGrades->get($student->student_id))
                 <div class="border-top px-3 py-2 text-end">
                     @if($savedGrade !== null)

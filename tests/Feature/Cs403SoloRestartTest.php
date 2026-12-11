@@ -103,7 +103,8 @@ class Cs403SoloRestartTest extends TestCase
     #[\PHPUnit\Framework\Attributes\TestWith([false, false])]
     #[\PHPUnit\Framework\Attributes\TestWith([true, false])]
     #[\PHPUnit\Framework\Attributes\TestWith([false, true])]
-    public function test_confirming_topic2_creates_a_separate_project_and_updates_enrollment(bool $samePair, bool $recover): void
+    #[\PHPUnit\Framework\Attributes\TestWith([true, false, true])]
+    public function test_confirming_topic2_creates_a_separate_project_and_updates_enrollment(bool $samePair, bool $recover, bool $changeMind = false): void
     {
         $this->prepareDatabase();
 
@@ -155,7 +156,7 @@ class Cs403SoloRestartTest extends TestCase
             GroupMember::create([
                 'group_id' => $group->group_id,
                 'username_std' => $partner->username_std,
-                'topic2_confirmation_status' => 'confirmed',
+                'topic2_confirmation_status' => $changeMind ? 'pending' : 'confirmed',
             ]);
         }
         $enrollment = [
@@ -165,6 +166,37 @@ class Cs403SoloRestartTest extends TestCase
             'semester' => 1,
         ];
         DB::table('student_enrollments')->insert($enrollment + ['project_id' => $original->project_id]);
+
+        if ($changeMind) {
+            $page = route('groups.show', $group);
+            $confirm = route('groups.topic2.confirm', $group);
+            $reject = route('groups.topic2.reject', $group);
+            $scope = 'Reduce the project to one module';
+            $reason = 'Cannot continue as a solo student';
+
+            $this->actingAs($student, 'student')->from($page)
+                ->post($confirm, ['scope_adjustment' => $scope])->assertSessionHas('success');
+            $this->post($reject, ['confirmation_remark' => 'Other'])->assertSessionHas('error');
+            $this->assertDatabaseHas('group_members', [
+                'group_id' => $group->group_id, 'username_std' => $student->username_std,
+                'topic2_confirmation_status' => 'confirmed', 'confirmation_remark' => $scope,
+            ]);
+
+            $this->actingAs($partner, 'student')->from($page)
+                ->post($reject, ['confirmation_remark' => 'เปลี่ยนหัวข้อใหม่'])->assertSessionHas('success');
+            $this->actingAs($student, 'student')->from($page)
+                ->post($reject, ['confirmation_remark' => 'อื่น ๆ'])->assertSessionHasErrors('other_remark');
+            $this->get($page)->assertOk()->assertSee('เปลี่ยนคำตอบเป็นไม่ทำต่อ');
+            $this->post($reject, ['confirmation_remark' => 'อื่น ๆ', 'other_remark' => $reason])
+                ->assertSessionHas('success');
+
+            $this->assertDatabaseHas('group_members', [
+                'group_id' => $group->group_id, 'username_std' => $student->username_std,
+                'topic2_confirmation_status' => 'rejected', 'confirmation_remark' => $reason,
+            ]);
+            $this->assertDatabaseCount('projects', 1);
+            return;
+        }
 
         if ($recover) {
             $coordinator = new User(['role' => PermissionHelper::COORDINATOR_PERMISSION]);
@@ -191,9 +223,7 @@ class Cs403SoloRestartTest extends TestCase
         $this->assertDatabaseHas('student_enrollments', $enrollment + ['project_id' => $project->project_id]);
     }
 
-    #[\PHPUnit\Framework\Attributes\TestWith(['withdraw', 'W'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['leave', null])]
-    public function test_approved_request_preserves_group_history(string $kind, ?string $grade): void
+    public function test_approved_leave_request_preserves_group_history(): void
     {
         $this->prepareDatabase();
         $group = Group::create(['subject_code' => 'CS403', 'year' => 2569, 'semester' => 1, 'status_group' => 'approved']);
@@ -202,7 +232,7 @@ class Cs403SoloRestartTest extends TestCase
             'status_project' => 'in_progress',
         ]);
         $group->update(['project_id' => $project->project_id]);
-        foreach (['withdraw-student', 'continue-student'] as $username) {
+        foreach (['leaving-student', 'continue-student'] as $username) {
             $students[$username] = Student::create([
                 'username_std' => $username, 'firstname_std' => 'Test', 'lastname_std' => 'Student',
                 'email_std' => "$username@example.test", 'password_std' => 'unused',
@@ -210,11 +240,16 @@ class Cs403SoloRestartTest extends TestCase
             ]);
             GroupMember::create(['group_id' => $group->group_id, 'username_std' => $username]);
         }
-        $student = $students['withdraw-student'];
+        $student = $students['leaving-student'];
         $route = route('student.cs403.leave-requests.index');
         $this->actingAs($student, 'student')->get($route)->assertOk();
         $this->from($route)->post(route('student.cs403.leave-requests.store'), [
-            'kind' => $kind, 'reason' => 'Test request',
+            'kind' => 'withdraw', 'reason' => 'Test request',
+        ])->assertRedirect($route)->assertSessionHasErrors('kind');
+        $this->assertDatabaseCount('cs403_leave_requests', 0);
+
+        $this->from($route)->post(route('student.cs403.leave-requests.store'), [
+            'reason' => 'Test request',
         ])->assertRedirect($route)->assertSessionHas('success');
 
         $application = \App\Models\Cs403LeaveRequest::firstOrFail();
@@ -224,8 +259,8 @@ class Cs403SoloRestartTest extends TestCase
             ->post(route('coordinator.cs403.leave-requests.decide', $application), ['decision' => 'approved'])
             ->assertRedirect($review)->assertSessionHas('success');
         $this->get($review)->assertOk()->assertSee('อนุมัติ')->assertSee('continue-student');
-        $this->assertDatabaseHas('student_enrollments', ['student_id' => $student->student_id, 'grade' => $grade]);
-        $this->assertSame($kind === 'leave', $student->canCreateGroup());
+        $this->assertDatabaseHas('student_enrollments', ['student_id' => $student->student_id, 'grade' => null]);
+        $this->assertTrue($student->canCreateGroup());
         $this->assertSame('disbanded', $group->fresh()->status_group);
         $this->assertSame('PAIR-403', $project->fresh()->project_code);
         $this->assertSame('withdrawn', $project->fresh()->status_project);

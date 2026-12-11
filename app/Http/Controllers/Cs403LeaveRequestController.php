@@ -24,7 +24,7 @@ class Cs403LeaveRequestController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['kind' => 'required|in:leave,withdraw', 'reason' => 'required|string|max:1000']);
+        $data = $request->validate(['kind' => 'sometimes|required|in:leave', 'reason' => 'required|string|max:1000']);
         $student = auth('student')->user();
 
         DB::transaction(function () use ($student, $data) {
@@ -38,6 +38,7 @@ class Cs403LeaveRequestController extends Controller
             }
 
             Cs403LeaveRequest::create($data + [
+                'kind' => 'leave',
                 'student_id' => $student->student_id,
                 'group_id' => $group->group_id,
                 'project_code' => $group->project->display_project_code,
@@ -111,6 +112,10 @@ class Cs403LeaveRequestController extends Controller
 
     private function approve(Cs403LeaveRequest $application): void
     {
+        if ($application->kind !== 'leave') {
+            throw ValidationException::withMessages(['decision' => 'ระบบอนุมัติได้เฉพาะคำขอออกจากกลุ่ม']);
+        }
+
         $student = Student::findOrFail($application->student_id);
         $originalGroup = Group::findOrFail($application->group_id);
         $group = $student->currentGroup()->lockForUpdate()->first();
@@ -138,8 +143,8 @@ class Cs403LeaveRequestController extends Controller
         ]);
         $group->members()->where('username_std', $student->username_std)->delete();
         DB::table('student_enrollments')->updateOrInsert($enrollment + ['student_id' => $student->student_id], [
-            'grade' => $application->kind === 'withdraw' ? 'W' : null,
-            'project_id' => $application->kind === 'withdraw' ? $project->project_id : null,
+            'grade' => null,
+            'project_id' => null,
             'updated_at' => now(),
         ]);
 
