@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'คะแนนประเมิน – ' . ($project->project_code ?? '') . ' | CSTU SPACE')
+@section('title', 'คะแนนประเมิน – ' . ($project->display_project_code ?? '') . ' | CSTU SPACE')
 
 @push('styles')
 <style>
@@ -60,7 +60,7 @@
                 <h2 style="color:#2c3e50;font-weight:700;font-size:2rem;margin-bottom:.5rem;">
                     <i class="bi bi-clipboard-data me-2"></i>คะแนนประเมินโครงงาน
                 </h2>
-                <p class="mb-0 opacity-75">{{ $project->project_code }} — {{ $project->project_name ?? 'ยังไม่ระบุชื่อ' }}</p>
+                <p class="mb-0 opacity-75">{{ $project->display_project_code }} — {{ $project->project_name ?? 'ยังไม่ระบุชื่อ' }}</p>
             </div>
             <div class="d-flex gap-2">
                 <a href="{{ route('coordinator.evaluations.index') }}" class="btn" style="background:#f8f9fa;color:#2c3e50;font-weight:600;display:inline-flex;align-items:center;gap:.5rem;">
@@ -72,6 +72,15 @@
             </div>
         </div>
     </div>
+
+    @foreach(['success' => 'success', 'error' => 'danger'] as $message => $style)
+        @if(session($message))
+            <div class="alert alert-{{ $style }}" role="status">{{ session($message) }}</div>
+        @endif
+    @endforeach
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
 
     @php $lateInfo = $project->getLateSubmissionInfo(); @endphp
     @if($lateInfo)
@@ -150,7 +159,7 @@
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <code class="text-primary fw-bold" style="font-size:.82rem;">{{ $project->project_code }}</code>
+                    <code class="text-primary fw-bold" style="font-size:.82rem;">{{ $project->display_project_code }}</code>
                     <span class="text-muted">·</span>
                     <span class="text-muted small"><i class="bi bi-people me-1"></i>
                         @foreach($project->group->members as $m)
@@ -182,7 +191,31 @@
                 </div>
             </div>
         </div>
+        @if($allComplete && in_array($project->group->subject_code, ['CS303', 'CS403'], true))
+    <form method="POST"
+         action="{{ url('/coordinator/evaluations/' . $project->project_id . '/scores/finalize') }}"
+          class="mt-3"
+          onsubmit="return confirm('ยืนยันผลคะแนนและบันทึกเกรดใช่หรือไม่?')">
+
+        @csrf
+
+        @if($project->group->subject_code === 'CS403')
+            <label for="outcome" class="form-label">ผลโครงงาน CS403</label>
+            <select id="outcome" name="outcome" class="form-select mb-2" required>
+                <option value="">เลือกผลโครงงาน</option>
+                <option value="passed" @selected($project->status_project === 'passed')>ผ่าน</option>
+                <option value="failed" @selected($project->status_project === 'failed')>ไม่ผ่าน</option>
+            </select>
+        @endif
+
+        <button type="submit" class="btn btn-success">
+            <i class="bi bi-check-circle me-1"></i>
+            ยืนยันผลคะแนนและบันทึกเกรด
+        </button>
+    </form>
+@endif
     </div>
+
 
     {{-- Evaluator status --}}
     <div class="section-card card mb-4">
@@ -421,6 +454,24 @@
                     <div class="mx">/{{ $criteria->getAdvisorMax() }}</div>
                 </div>
             </div>
+            @if($project->group?->subject_code === 'CS303')
+                <div class="border-top px-3 py-2 text-end">
+                    @if($isDone)
+                        <span>เกรดที่คำนวณได้ <strong class="badge bg-primary">{{ \App\Models\ProjectEvaluation::gradeForScore($fs) }}</strong></span>
+                    @else
+                        <span class="text-muted">รอคะแนนครบเพื่อคำนวณเกรด</span>
+                    @endif
+                </div>
+            @elseif($project->group?->subject_code === 'CS403')
+                @php($savedGrade = $savedGrades->get($student->student_id))
+                <div class="border-top px-3 py-2 text-end">
+                    @if($savedGrade !== null)
+                        เกรดที่บันทึกแล้ว <strong class="badge bg-success">{{ $savedGrade }}</strong>
+                    @else
+                        <span class="text-muted">ยังไม่บันทึกเกรด</span>
+                    @endif
+                </div>
+            @endif
         </div>
     </div>
     @endforeach

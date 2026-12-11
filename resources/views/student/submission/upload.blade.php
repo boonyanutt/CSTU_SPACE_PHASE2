@@ -135,7 +135,7 @@
                             <div class="row">
                                 <div class="col-md-6 mb-2">
                                     <strong>รหัสโครงงาน:</strong><br>
-                                    {{ $project->project_code }}
+                                    {{ $project->display_project_code }}
                                 </div>
                                 <div class="col-md-6 mb-2">
                                     <strong>ชื่อโครงงาน:</strong><br>

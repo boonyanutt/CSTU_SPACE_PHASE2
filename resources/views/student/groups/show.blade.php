@@ -251,52 +251,68 @@
                                 </h6>
 
                                 <small class="text-muted">{{ $member->username_std }}</small>
+                                @if($group->subject_code === 'CS403' && $member->topic2_confirmation_status === 'confirmed' && $member->confirmation_remark)
+                                    <p class="small text-break mb-1">รายละเอียดการปรับขอบเขต: {{ $member->confirmation_remark }}</p>
+                                @endif
 
                                 @if($index === 0)
                                     <span class="badge bg-info ms-2">ผู้สร้างกลุ่ม</span>
                                 @endif
 
-                                <div class="mt-2">
-                                    @if($member->topic2_confirmation_status === 'confirmed')
-                                        <span class="badge bg-success">✓ ยืนยันทำต่อหัวข้อเดิม</span>
-                                    @elseif($member->topic2_confirmation_status === 'rejected')
-                                        <span class="badge bg-danger">✗ ไม่ดำเนินการต่อ</span>
-                                    @else
-                                        <span class="badge bg-warning text-dark">รอการยืนยัน</span>
-                                    @endif
-                                </div>
+                               @if(
+    $group->awaitingTopic2Resolution()
+)
+                     <div class="mt-2">
+                        @if($member->topic2_confirmation_status === 'confirmed')
+                         <span class="badge bg-success">✓ ยืนยันทำต่อหัวข้อเดิม</span>
+                         @elseif($member->topic2_confirmation_status === 'rejected')
+                        <span class="badge bg-danger">✗ ไม่ดำเนินการต่อ</span>
+                         @else
+                          <span class="badge bg-warning text-dark">รอการยืนยัน</span>
+                         @endif
+                      </div>
+                        @endif
+                              
+@if(
+    $group->awaitingTopic2Resolution()
+    && auth()->guard('student')->check()
+    && auth()->guard('student')->user()->username_std === $member->username_std
+    && $group->canDeclineTopic2($member)
+)
 
-                               @if(auth()->guard('student')->user()->username_std == $member->username_std
-    && $member->topic2_confirmation_status === 'pending')
+                                    <div class="topic2-action-box mt-3">
+                                        @if($member->topic2_confirmation_status === 'pending')
 
-    <div class="topic2-action-box mt-3">
-        <form method="POST" action="{{ url('/groups/' . $group->group_id . '/topic2/confirm') }}">
-            @csrf
-            <button type="submit" class="btn btn-success btn-sm w-100 mb-2">
-                <i class="bi bi-check-circle me-1"></i> ยืนยันทำต่อหัวข้อเดิม
-            </button>
-        </form>
+                                        {{-- ตรวจสอบว่าเกรด CS303 ผ่าน C หรือไม่ --}}
+                                        @if(auth()->guard('student')->user()->hasPassedCS303())
 
-        <form method="POST" action="{{ url('/groups/' . $group->group_id . '/topic2/reject') }}">
-            @csrf
+                                            {{-- ========================= --}}
+                                            {{-- ผ่าน CS303 --}}
+                                            {{-- ========================= --}}
 
-            <div class="d-flex gap-2">
-                <select name="confirmation_remark" class="form-select form-select-sm" required>
-                    <option value="">เลือกเหตุผลที่ไม่ดำเนินการต่อ</option>
-                    <option value="เปลี่ยนหัวข้อใหม่">เปลี่ยนหัวข้อใหม่</option>
-                    <option value="ไม่ประสงค์ดำเนินการต่อ">ไม่ประสงค์ดำเนินการต่อ</option>
-                    <option value="สมาชิกไม่ครบ">สมาชิกไม่ครบ</option>
-                    <option value="อื่น ๆ">อื่น ๆ</option>
-                </select>
+                                            {{-- ยืนยันทำต่อหัวข้อเดิม --}}
+                                            @include('student.groups.topic2-confirm-form', ['topic2Group' => $group])
 
-                <button type="submit" class="btn btn-danger btn-sm">
-                    ไม่ดำเนินการต่อ
-                </button>
-            </div>
-        </form>
-    </div>
 
-@endif
+                                        @else
+
+                                            {{-- ========================= --}}
+                                            {{-- เกรดต่ำกว่า C --}}
+                                            {{-- ========================= --}}
+
+                                            <div class="alert alert-danger py-2 mb-0">
+                                                <i class="bi bi-x-circle me-1"></i>
+                                                ไม่สามารถยืนยันทำโครงงานต่อได้ เนื่องจากเกรด CS303 ต่ำกว่า C
+                                            </div>
+
+                                        @endif
+                                        @endif
+
+                                        @include('student.groups.topic2-reject-form', ['topic2Group' => $group, 'topic2Member' => $member])
+
+                                    </div>
+
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -316,7 +332,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <div class="info-label">รหัสโครงงาน</div>
-                                <div class="info-value">{{ $group->project->project_code }}</div>
+                                <div class="info-value">{{ $group->project->display_project_code }}</div>
                             </div>
                             
                             <div class="col-md-6 mb-3">
@@ -375,6 +391,12 @@
                                     {{ $group->project->exam_datetime ? thaiDateTime($group->project->exam_datetime) : '-' }}
                                 </div>
                             </div>
+                            @if($group->project->exam_location)
+                                <div class="col-md-6 mb-3">
+                                    <div class="info-label">สถานที่สอบ</div>
+                                    <div class="info-value">{{ $group->project->exam_location }}</div>
+                                </div>
+                            @endif
                             
                             <div class="col-md-6 mb-3">
                                 <div class="info-label">ประเภทนักศึกษา</div>
@@ -411,7 +433,11 @@
                                         ];
                                         $status = $statusMap[$group->project->status_project] ?? ['text' => $group->project->status_project, 'class' => 'secondary'];
                                     @endphp
-                                    <span class="badge bg-{{ $status['class'] }}">{{ $status['text'] }}</span>
+                                    @php
+                                        $viewerMember = $group->members->firstWhere('username_std', auth('student')->user()?->username_std);
+                                        $topic2Label = $group->topic2ProgressLabel($viewerMember);
+                                    @endphp
+                                    <span class="badge bg-{{ $group->awaitingTopic2Resolution() ? 'secondary' : $status['class'] }}">{{ $topic2Label ?? $status['text'] }}</span>
                                 </div>
                             </div>
                             

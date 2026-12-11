@@ -369,7 +369,7 @@
                 <div class="info-grid">
                     <div class="info-item">
                         <span class="info-label">รหัสโครงงาน</span>
-                        <span class="info-value">{{ $proposal->group->project->project_code }}</span>
+                        <span class="info-value">{{ $proposal->group->project->display_project_code }}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">สถานะโครงงาน</span>

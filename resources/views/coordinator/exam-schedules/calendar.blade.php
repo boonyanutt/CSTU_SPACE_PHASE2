@@ -138,7 +138,10 @@
                     <div class="exam-date-group mb-4" data-date="{{ $date }}">
                         <h5 class="border-bottom pb-2 mb-3">
                             <i class="bi bi-calendar-event me-2"></i>
-                            {{ \Carbon\Carbon::parse($date)->locale('th')->translatedFormat('วันl ที่ j F') . ' ' . (\Carbon\Carbon::parse(\)->year + 543) }}
+                            @php
+                                $examDate = \Carbon\Carbon::parse($date)->locale('th');
+                            @endphp
+                            {{ $examDate->translatedFormat('วันl ที่ j F') . ' ' . ($examDate->year + 543) }}
                             <span class="badge bg-primary ms-2">{{ $exams->count() }} รายการ</span>
                         </h5>
                         
@@ -158,12 +161,12 @@
                                 <div class="col-md-6 exam-item" 
                                      data-status="{{ $isToday ? 'today' : ($isPast ? 'past' : 'upcoming') }}"
                                      data-location="{{ $schedule->location ?? '' }}"
-                                     data-search="{{ strtolower($schedule->project->project_code . ' ' . $schedule->project->project_name) }}">
+                                     data-search="{{ strtolower($schedule->project->display_project_code . ' ' . $schedule->project->project_name) }}">
                                     <div class="card {{ $cardClass }} h-100">
                                         <div class="card-body">
                                             <div class="d-flex justify-content-between align-items-start mb-2">
                                                 <h6 class="card-title mb-0">
-                                                    <strong>{{ $schedule->project->project_code }}</strong>
+                                                    <strong>{{ $schedule->project->display_project_code }}</strong>
                                                 </h6>
                                                 @if($isToday)
                                                     <span class="badge bg-warning">วันนี้</span>

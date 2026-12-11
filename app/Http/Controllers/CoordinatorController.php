@@ -12,6 +12,8 @@ use App\Helpers\PermissionHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use Smalot\PdfParser\Parser;
 
 class CoordinatorController extends Controller
 {
@@ -239,9 +241,10 @@ class CoordinatorController extends Controller
             ->orderBy('groups.group_id', 'asc')
             ->orderBy('projects.project_code', 'asc')
             ->select('projects.*')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
-        $statuses  = ['pending', 'approved', 'in_progress', 'submitted', 'late_submission', 'passed', 'failed', 'rejected'];
+        $statuses  = ['pending', 'approved', 'in_progress', 'submitted', 'late_submission', 'passed', 'failed', 'rejected', 'withdrawn'];
         $years     = DB::table('groups')->distinct()->orderBy('year', 'desc')->pluck('year');
         $semesters = [1, 2];
 
@@ -257,6 +260,10 @@ class CoordinatorController extends Controller
 
         try {
             $project = Project::findOrFail($projectId);
+
+            if ($project->status_project === 'withdrawn') {
+                return back()->with('error', 'โครงงานนี้ยุติแล้ว');
+            }
 
             $user = Auth::guard('web')->user();
             if ($user && $user->isStaff()) {
@@ -391,6 +398,7 @@ class CoordinatorController extends Controller
             $s = $request->search;
             $query->where(fn($q) => $q
                 ->where('project_code', 'like', "%{$s}%")
+                ->orWhere('continuation_code', 'like', "%{$s}%")
                 ->orWhere('project_name', 'like', "%{$s}%")
             );
         }
@@ -411,8 +419,13 @@ class CoordinatorController extends Controller
 
         $years = DB::table('groups')->distinct()->orderBy('year', 'desc')->pluck('year');
 
+        $lecturers = User::whereRaw('(role & ?) != 0', [8192])
+            ->orderBy('firstname_user')
+            ->orderBy('lastname_user')
+            ->get(['user_code', 'firstname_user', 'lastname_user']);
+
         return view('coordinator.schedules.index', compact(
-            'projects', 'totalCount', 'withExam', 'withoutExam', 'years'
+            'projects', 'totalCount', 'withExam', 'withoutExam', 'years', 'lecturers'
         ));
     }
 
@@ -537,32 +550,109 @@ class CoordinatorController extends Controller
     }
 
     public function scheduleImportTemplate()
-    {
-        $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="schedule_import_template.csv"',
-        ];
+{
+    $headers = [
+        'Content-Type' => 'text/csv; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="schedule_import_template.csv"',
+    ];
 
-        $callback = function () {
-            $file = fopen('php://output', 'w');
-            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
-            fputcsv($file, ['project_code', 'exam_datetime', 'advisor_code', 'committee1_code', 'committee2_code', 'committee3_code']);
-            fputcsv($file, ['68-1-01_kdc-r1', '2025-05-20 09:00', 'SCH', 'JDO', 'SMY', '']);
-            fputcsv($file, ['68-1-02_abc-r2', '2025-05-20 10:00', 'SCH', 'KWT', 'JDO', '']);
-            fclose($file);
-        };
+    $callback = function () {
+        $file = fopen('php://output', 'w');
 
-        return response()->stream($callback, 200, $headers);
+        // UTF-8 BOM เพื่อให้ Excel แสดงภาษาไทยได้
+        fwrite($file, "\xEF\xBB\xBF");
+
+        // Header CSV
+        fputcsv($file, [
+            'project_code',
+            'exam_datetime',
+            'advisor_code',
+            'committee1_code',
+            'committee2_code',
+            'committee3_code',
+            'exam_location',
+            'project_id',
+        ], ',', '"', '');
+
+        fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
+}
+
+
+public function scheduleImportPreview(Request $request)
+{
+    // ตรวจสอบไฟล์ CSV
+    $request->validate([
+        'file' => 'required|file|mimes:csv,txt|max:5120',
+    ]);
+
+    $file = $request->file('file');
+    $path = $file->getRealPath();
+
+    $extension = strtolower($file->getClientOriginalExtension());
+
+    if ($extension !== 'csv') {
+        return back()->withErrors([
+            'file' => 'กรุณาอัปโหลดไฟล์ CSV เท่านั้น',
+        ]);
     }
 
-    public function scheduleImportPreview(Request $request)
-    {
-        $request->validate(['file' => 'required|mimes:csv,txt|max:2048']);
+    $rows = [];
+    $handle = fopen($path, 'r');
 
-        $path   = $request->file('file')->getRealPath();
-        $rows   = array_map(fn($line) => str_getcsv($line), file($path));
-        $header = array_shift($rows);
-        $header = array_map(fn($h) => strtolower(trim($h)), $header);
+    if ($handle === false) {
+        return back()->withErrors([
+            'file' => 'ไม่สามารถอ่านไฟล์ CSV ได้',
+        ]);
+    }
+
+    // ตรวจสอบและข้าม UTF-8 BOM
+    $bom = fread($handle, 3);
+
+    if ($bom !== "\xEF\xBB\xBF") {
+        rewind($handle);
+    }
+
+    // อ่านข้อมูล CSV
+    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+        $rows[] = $row;
+    }
+
+    fclose($handle);
+
+    // อ่าน Header หลังอ่านไฟล์เสร็จ
+    $header = array_shift($rows);
+
+    if (!$header) {
+        return back()->withErrors([
+            'file' => 'ไฟล์ไม่มีข้อมูล',
+        ]);
+    }
+
+    $header = array_map(function ($h) {
+        $h = preg_replace('/^\xEF\xBB\xBF/', '', (string) $h);
+        return strtolower(trim($h));
+    }, $header);
+
+    $requiredHeaders = [
+        'project_code',
+        'exam_datetime',
+        'advisor_code',
+        'committee1_code',
+        'committee2_code',
+        'committee3_code',
+    ];
+
+    $missingHeaders = array_diff($requiredHeaders, $header);
+
+    if (!empty($missingHeaders)) {
+        return back()->withErrors([
+            'file' => 'Template ไม่ถูกต้อง ขาดคอลัมน์: '
+                . implode(', ', $missingHeaders),
+        ]);
+    }
 
         $validCodes = DB::table('user')
             ->whereNotNull('user_code')
@@ -571,7 +661,11 @@ class CoordinatorController extends Controller
             ->flip()
             ->toArray();
 
-        $projectMap = Project::with(['group.members.student'])->get()->keyBy('project_code');
+        $projects = Project::with('group.members.student')
+            ->where('status_project', '!=', 'withdrawn')->get();
+        $projectsById = $projects->keyBy('project_id');
+        $projectsByCode = $projects->groupBy('display_project_code');
+        $projectsByInternalCode = $projects->keyBy('project_code');
 
         $preview = [];
 
@@ -589,21 +683,37 @@ class CoordinatorController extends Controller
             $comm1    = $data['committee1_code'] ?? '';
             $comm2    = $data['committee2_code'] ?? '';
             $comm3    = $data['committee3_code'] ?? '';
+            $location = $data['exam_location'] ?? '';
 
             $errors  = [];
-            $project = $projectMap->get($projCode);
+            $projectId = $data['project_id'] ?? '';
+            $matches = $projectsByCode->get($projCode, collect());
+            $internalMatch = $projectsByInternalCode->get($projCode);
+            if ($internalMatch && !$matches->contains('project_id', $internalMatch->project_id)) {
+                $matches = $matches->concat([$internalMatch]);
+            }
+            $project = $projectId !== ''
+                ? $matches->firstWhere('project_id', $projectsById->get($projectId)?->project_id)
+                : ($matches->count() === 1 ? $matches->first() : null);
 
-            if (!$project) {
+            if (!$project && $projectId === '' && $matches->count() > 1) {
+                $errors[] = "รหัส '{$projCode}' ตรงกับหลายโครงงาน กรุณาระบุ project_id จากหน้าตารางสอบ";
+            } elseif (!$project) {
                 $errors[] = "ไม่พบโครงงาน '{$projCode}' ในระบบ";
             }
 
-            $parsedDt = null;
             if ($examDt) {
                 try {
                     $parsedDt = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $examDt);
+                    if (!$parsedDt || $parsedDt->format('Y-m-d H:i') !== $examDt) {
+                        $errors[] = "รูปแบบวันเวลาไม่ถูกต้อง '{$examDt}' (ใช้ YYYY-MM-DD HH:MM)";
+                    }
                 } catch (\Exception $e) {
                     $errors[] = "รูปแบบวันเวลาไม่ถูกต้อง '{$examDt}' (ใช้ YYYY-MM-DD HH:MM)";
                 }
+            }
+            if (mb_strlen($location) > 255) {
+                $errors[] = 'สถานที่สอบต้องไม่เกิน 255 ตัวอักษร';
             }
 
             foreach (['advisor_code' => $advisor, 'committee1_code' => $comm1, 'committee2_code' => $comm2, 'committee3_code' => $comm3] as $field => $code) {
@@ -619,9 +729,11 @@ class CoordinatorController extends Controller
             $preview[] = [
                 'line'            => $i + 2,
                 'project_code'    => $projCode,
+                'project_id'      => $project?->project_id,
                 'project_name'    => $project?->project_name ?? '-',
                 'members'         => $members,
                 'exam_datetime'   => $examDt,
+                'exam_location' => $location,
                 'advisor_code'    => $advisor,
                 'committee1_code' => $comm1,
                 'committee2_code' => $comm2,
@@ -651,13 +763,25 @@ class CoordinatorController extends Controller
         foreach ($preview as $row) {
             if (!$row['valid']) { $skipped++; continue; }
 
-            $project = Project::where('project_code', $row['project_code'])->first();
+            $project = Project::where('status_project', '!=', 'withdrawn')->find($row['project_id'] ?? null);
             if (!$project) { $skipped++; continue; }
 
-            if ($row['exam_datetime']) {
-                $project->update([
-                    'exam_datetime' => \Carbon\Carbon::createFromFormat('Y-m-d H:i', $row['exam_datetime']),
-                ]);
+            //อัปเดตวันที่สอบ 59-75
+            $updates = [];
+            if (!empty($row['exam_datetime'])) {
+                $updates['exam_datetime'] =
+                    \Carbon\Carbon::createFromFormat(
+                        'Y-m-d H:i',
+                        $row['exam_datetime']
+                    );
+            }
+
+            if (!empty($row['exam_location'])) {
+                $updates['exam_location'] = $row['exam_location'];
+            }
+
+            if (!empty($updates)) {
+                $project->update($updates);
             }
 
             $project->syncLecturers(
@@ -946,8 +1070,612 @@ class CoordinatorController extends Controller
             'committeeLecturers.user',
         ])->findOrFail($projectId);
 
-        $criteria = \App\Models\EvaluationCriteria::forSubject($project->group->subject_code ?? '');
+        $group = $project->group;
+        $criteria = \App\Models\EvaluationCriteria::forSubject($group?->subject_code ?? '');
+        $savedGrades = collect();
+        if ($group?->subject_code === 'CS403') {
+            $savedGrades = DB::table('student_enrollments')
+                ->where('project_id', $project->project_id)
+                ->where('subject_code', 'CS403')
+                ->where('year', $group->year)
+                ->where('semester', $group->semester)
+                ->pluck('grade', 'student_id');
+        }
 
-        return view('coordinator.evaluations.scores', compact('project', 'criteria'));
+        return view('coordinator.evaluations.scores', compact('project', 'criteria', 'savedGrades'));
     }
+    public function finalizeGrades(Request $request, $projectId)
+{
+    $project = Project::with([
+        'group.members.student',
+        'evaluations'
+    ])->findOrFail($projectId);
+
+    $group = $project->group;
+    $subjectCode = $group?->subject_code;
+    if (!in_array($subjectCode, ['CS303', 'CS403'], true)) {
+        return redirect()->back()
+            ->with('error', 'ไม่พบรายวิชาที่รองรับการยืนยันเกรด');
+    }
+    $outcome = $subjectCode === 'CS403'
+        ? $request->validate(['outcome' => 'required|in:passed,failed'])['outcome']
+        : null;
+
+    // ผู้ประเมินที่โครงงานนี้มีจริง
+    $activeRoles = collect([
+        'advisor',
+        'committee1',
+        'committee2',
+        'committee3'
+    ])->filter(function ($role) use ($project) {
+        return !empty($project->{$role . '_code'});
+    })->values();
+
+    if ($activeRoles->isEmpty()) {
+        return redirect()->back()
+            ->with('error', 'ไม่พบผู้ประเมินของโครงงานนี้');
+    }
+
+    $members = $project->group->members;
+
+    if ($members->isEmpty()) {
+        return redirect()->back()
+            ->with('error', 'ไม่พบนักศึกษาในกลุ่มนี้');
+    }
+
+    /*
+     * STEP 1
+     * ตรวจให้ครบก่อนทุกคน
+     *
+     * ถ้ายังมีใครได้คะแนนไม่ครบ
+     * จะไม่บันทึกเกรดให้ใครเลย
+     */
+    foreach ($members as $member) {
+
+        $student = $member->student;
+
+        if (!$student) {
+            return redirect()->back()
+                ->with('error', 'พบสมาชิกที่ไม่มีข้อมูลนักศึกษา');
+        }
+
+        $evaluations = $project->evaluations
+            ->where('student_id', $student->student_id);
+
+        $submittedRoles = $evaluations
+            ->pluck('evaluator_role')
+            ->unique();
+
+        foreach ($activeRoles as $role) {
+
+            if (!$submittedRoles->contains($role)) {
+                return redirect()->back()
+                    ->with(
+                        'error',
+                        'ยังไม่สามารถยืนยันเกรดได้ เนื่องจากคะแนนของ '
+                        . $student->firstname_std . ' '
+                        . $student->lastname_std
+                        . ' ยังไม่ครบ'
+                    );
+            }
+        }
+    }
+
+    /*
+     * STEP 2
+     * เมื่อคะแนนของทุกคนครบแล้ว
+     * คำนวณ Final Score + Grade
+     */
+    DB::transaction(function () use ($project, $members, $group, $subjectCode, $outcome) {
+
+        foreach ($members as $member) {
+
+            $student = $member->student;
+
+            $evaluations = $project->evaluations
+                ->where('student_id', $student->student_id);
+
+            /*
+             * Part 1
+             * ใช้คะแนนจาก Advisor เท่านั้น
+             */
+            $advisorEvaluation = $evaluations
+                ->where('evaluator_role', 'advisor')
+                ->first();
+
+            $p1 = $advisorEvaluation
+                ? (float) ($advisorEvaluation->part1_score ?? 0)
+                : 0;
+
+            /*
+             * Part 2
+             * ค่าเฉลี่ยจากผู้ประเมินทั้งหมด
+             */
+            $p2avg = $evaluations->count()
+                ? round($evaluations->avg('part2_score'), 2)
+                : 0;
+
+            /*
+             * Part 3
+             * ค่าเฉลี่ยแต่ละหัวข้อ
+             */
+            $p3a = $evaluations->count()
+                ? round($evaluations->avg('part3a_score'), 2)
+                : 0;
+
+            $p3b = $evaluations->count()
+                ? round($evaluations->avg('part3b_score'), 2)
+                : 0;
+
+            $p3c = $evaluations->count()
+                ? round($evaluations->avg('part3c_score'), 2)
+                : 0;
+
+            /*
+             * Final Score
+             *
+             * ใช้สูตรเดียวกับหน้า scores.blade.php เดิม
+             */
+            $finalScore = $p1 + $p2avg + $p3a + $p3b + $p3c;
+
+            /*
+             * แปลงคะแนนเป็นเกรด
+             */
+            $grade = ProjectEvaluation::gradeForScore($finalScore);
+
+            /*
+             * บันทึกลง student.grade_cs303
+             */
+            if ($subjectCode === 'CS303') {
+                $student->grade_cs303 = $grade;
+                $student->save();
+            } else {
+                DB::table('student_enrollments')->updateOrInsert([
+                    'student_id' => $student->student_id,
+                    'subject_code' => $subjectCode,
+                    'year' => $group->year,
+                    'semester' => $group->semester,
+                ], [
+                    'project_id' => $project->project_id,
+                    'grade' => $grade,
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+        if ($outcome) {
+            $project->update(['status_project' => $outcome]);
+        }
+    });
+
+    return redirect()->back()
+        ->with('success', "ยืนยันผลคะแนนและบันทึกเกรด {$subjectCode} เรียบร้อยแล้ว");
+}
+
+public function activateConfirmedTopic2($groupId)
+{
+    $activated = DB::transaction(function () use ($groupId) {
+        $group = Group::lockForUpdate()->findOrFail($groupId);
+        if (!$group->canActivateTopic2()) {
+            return false;
+        }
+
+        $group->activateTopic2();
+        return true;
+    });
+
+    return redirect()->route('coordinator.transition-review')->with(
+        $activated ? 'success' : 'error',
+        $activated ? 'สร้างโครงงาน CS403 จากคำยืนยันเดิมเรียบร้อยแล้ว' : 'กลุ่มนี้ยังไม่พร้อมหรือสร้างโครงงานแล้ว'
+    );
+}
+
+public function splitRejectedMember(Request $request, $groupId)
+{
+    $user = Auth::guard('web')->user();
+
+    if (!$user || !PermissionHelper::isCoordinator() && !PermissionHelper::isAdmin()) {
+        abort(403);
+    }
+
+    if (!$user->canEdit()) {
+        return back()->with('error', 'บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
+    }
+
+    $request->validate([
+        'username_std' => 'required|string|exists:student,username_std',
+    ]);
+
+    try {
+        $newGroupId = DB::transaction(function () use ($request, $groupId, $user) {
+
+            // ล็อกข้อมูลกลุ่มระหว่างการแยกสมาชิก
+            $group = Group::where('group_id', $groupId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($group->subject_code !== 'CS403') {
+                throw new \RuntimeException('ดำเนินการได้เฉพาะกลุ่ม CS403');
+            }
+
+            $member = \App\Models\GroupMember::where('group_id', $group->group_id)
+                ->where('username_std', $request->username_std)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$member || $member->topic2_confirmation_status !== 'rejected') {
+                throw new \RuntimeException('ไม่พบสมาชิกที่ปฏิเสธการทำต่อ');
+            }
+
+            $alreadySplit = DB::table('group_transition_splits')
+                ->where('original_group_id', $group->group_id)
+                ->where('username_std', $member->username_std)
+                ->exists();
+
+            if ($alreadySplit) {
+                throw new \RuntimeException('สมาชิกคนนี้ถูกแยกกลุ่มแล้ว');
+            }
+
+            if (!$group->awaitingTopic2Resolution()
+                || $group->getMemberCount() < 2
+                || $group->members()->where('topic2_confirmation_status', 'pending')->exists()) {
+                throw new \RuntimeException('ต้องรอให้สมาชิกตอบครบก่อนแยกกลุ่ม');
+            }
+
+            $student = \App\Models\Student::where(
+                'username_std', $member->username_std
+            )->firstOrFail();
+
+            // ป้องกันการมีสองกลุ่ม CS403 พร้อมกันหลังแยก
+            $otherGroup = \App\Models\GroupMember::where('username_std', $member->username_std)
+                ->where('group_id', '!=', $group->group_id)
+                ->whereHas('group', function ($q) use ($group) {
+                    $q->where('subject_code', 'CS403')
+                      ->where('year', $group->year)
+                      ->where('semester', $group->semester);
+                })
+                ->exists();
+
+            if ($otherGroup) {
+                throw new \RuntimeException('นักศึกษามีกลุ่ม CS403 อื่นอยู่แล้ว');
+            }
+
+            // ใช้เลขกลุ่มถัดไป โดยไม่เปลี่ยนเลขกลุ่มเดิม
+            $newGroup = Group::create([
+    'year' => $group->year,
+    'semester' => $group->semester,
+    'subject_code' => 'CS403',
+    'status_group' => 'created',
+]);
+
+$newGroupId = $newGroup->group_id;
+
+            // สร้าง Project เริ่มต้นแบบเดียวกับ GroupController::store()
+            $studentType = $student->student_type ?: 'r';
+
+            $projectCode = sprintf(
+                '%02d-%d-%02d_TBD-%s1',
+                $newGroup->year % 100,
+                $newGroup->semester,
+                $newGroupId,
+                $studentType
+            );
+
+            $newProject = Project::create([
+                'group_id' => $newGroupId,
+                'project_code' => $projectCode,
+                'student_type' => $studentType,
+                'status_project' => 'not_proposed',
+            ]);
+
+            // Group::project() อ่านจาก groups.project_id
+            DB::table('groups')
+                ->where('group_id', $newGroupId)
+                ->update(['project_id' => $newProject->project_id]);
+
+            DB::table('group_transition_splits')->insert([
+                'action' => 'split',
+                'original_group_id' => $group->group_id,
+                'new_group_id' => $newGroupId,
+                'original_project_code' => $group->project?->project_code,
+                'new_project_code' => $newProject->project_code,
+                'username_std' => $member->username_std,
+                'reason' => $member->confirmation_remark,
+                'processed_by' => $user->user_code,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $member->update([
+                'group_id' => $newGroupId,
+                'topic2_confirmation_status' => 'pending',
+                'topic2_confirmed_at' => null,
+                'confirmation_remark' => null,
+            ]);
+            $newGroup->syncEnrollmentProject($newProject);
+            $group->activateTopic2();
+
+            return $newGroupId;
+        });
+
+        return redirect()
+            ->route('coordinator.transition-review')
+            ->with('success', "แยกนักศึกษาไปกลุ่ม {$newGroupId} เรียบร้อยแล้ว");
+
+    } catch (\Throwable $e) {
+        \Log::error('CS403 split failed', [
+            'group_id' => $groupId,
+            'message' => $e->getMessage(),
+        ]);
+
+        return back()->with('error', 'แยกกลุ่มไม่สำเร็จ: ' . $e->getMessage());
+    }
+}
+public function restartSoloProject(Request $request, $groupId)
+{
+    $user = Auth::guard('web')->user();
+
+    if (!$user || (!PermissionHelper::isCoordinator() && !PermissionHelper::isAdmin())) {
+        abort(403);
+    }
+
+    if (!$user->canEdit()) {
+        return back()->with('error', 'บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
+    }
+
+    try {
+        $newProjectId = DB::transaction(function () use ($groupId, $user) {
+
+            $group = Group::where('group_id', $groupId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($group->subject_code !== 'CS403') {
+                throw new \RuntimeException('ดำเนินการได้เฉพาะกลุ่ม CS403');
+            }
+
+            $members = \App\Models\GroupMember::where('group_id', $groupId)
+                ->lockForUpdate()
+                ->get();
+
+            if ($members->count() !== 1 ||
+                $members->first()->topic2_confirmation_status !== 'rejected') {
+                throw new \RuntimeException('ต้องเป็นกลุ่มที่มีสมาชิกคนเดียวและปฏิเสธ Topic 2');
+            }
+
+            $oldProject = Project::find($group->project_id);
+
+            if (!$oldProject || $oldProject->group_id == $group->group_id) {
+                throw new \RuntimeException('กลุ่มนี้ไม่ได้เชื่อม Project เดิมจาก CS303');
+            }
+
+            $ownerGroup = Group::find($oldProject->group_id);
+
+            if (!$ownerGroup || $ownerGroup->subject_code !== 'CS303') {
+                throw new \RuntimeException('Project เดิมต้องเป็นของ CS303');
+            }
+
+            if (Project::where('group_id', $groupId)->exists()) {
+                throw new \RuntimeException('กลุ่มนี้มี Project ใหม่อยู่แล้ว');
+            }
+
+            $student = \App\Models\Student::where(
+                'username_std',
+                $members->first()->username_std
+            )->firstOrFail();
+
+            $studentType = $student->student_type ?: 'r';
+
+            $projectCode = sprintf(
+                '%02d-%d-%02d_TBD-%s1',
+                $group->year % 100,
+                $group->semester,
+                $group->group_id,
+                $studentType
+            );
+
+            if (Project::where('project_code', $projectCode)->exists()) {
+                throw new \RuntimeException('รหัส Project ซ้ำ');
+            }
+
+            $newProject = Project::create([
+                'group_id' => $group->group_id,
+                'project_code' => $projectCode,
+                'student_type' => $studentType,
+                'status_project' => 'not_proposed',
+            ]);
+
+            $group->update([
+                'project_id' => $newProject->project_id,
+                'status_group' => 'created',
+            ]);
+            $group->syncEnrollmentProject($newProject);
+
+            $member = $members->first();
+
+            DB::table('group_transition_splits')->insert([
+                'action' => 'restart_solo',
+                'original_group_id' => $group->group_id,
+                'new_group_id' => $group->group_id,
+                'original_project_code' => $oldProject->project_code,
+                'new_project_code' => $newProject->project_code,
+                'username_std' => $member->username_std,
+                'reason' => $member->confirmation_remark,
+                'processed_by' => $user->user_code,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $member->update([
+                'topic2_confirmation_status' => 'pending',
+                'topic2_confirmed_at' => null,
+                'confirmation_remark' => null,
+            ]);
+
+            \Log::info('CS403 solo project restarted', [
+                'group_id' => $groupId,
+                'old_project_id' => $oldProject->project_id,
+                'new_project_id' => $newProject->project_id,
+                'processed_by' => $user->user_code,
+            ]);
+
+            return $newProject->project_id;
+        });
+
+        return redirect()
+            ->route('coordinator.transition-review')
+            ->with('success', "เริ่ม Project ใหม่ {$newProjectId} สำเร็จ");
+
+    } catch (\Throwable $e) {
+        \Log::error('CS403 solo restart failed', [
+            'group_id' => $groupId,
+            'message' => $e->getMessage(),
+        ]);
+
+        return back()->with('error', 'เริ่ม Project ใหม่ไม่สำเร็จ: ' . $e->getMessage());
+    }
+}
+public function transitionReview()
+{
+    $groups = \App\Models\Group::with([
+        'members.student',
+        'project'
+    ])
+    ->where('subject_code', 'CS403')
+    ->whereHas('members', function ($query) {
+        $query->where('topic2_confirmation_status', 'rejected');
+    })
+    ->orderBy('group_id', 'desc')
+    ->get();
+
+    $splitHistories = DB::table('group_transition_splits')
+    ->orderBy('created_at', 'desc')
+    ->get();
+
+    $continuationGroups = Group::where('subject_code', 'CS403')
+        ->with(['members', 'project'])
+        ->whereHas('project', fn ($query) => $query->whereNotNull('parent_project_id')
+            ->orWhereHas('group', fn ($owner) => $owner->where('subject_code', 'CS303')))
+        ->get()
+        ->groupBy(fn (Group $group) => $group->project->parent_project_id ?? $group->project_id);
+
+    $actionsByCode = $splitHistories->whereNotNull('original_project_code')->groupBy('original_project_code');
+    $destinationGroups = Group::with('project')
+        ->where('subject_code', 'CS403')
+        ->whereIn('group_id', $splitHistories->pluck('new_group_id')->unique())
+        ->get()->keyBy('group_id');
+    $originalProjects = Project::whereHas('group', fn ($query) => $query->where('subject_code', 'CS303'))
+        ->where(fn ($query) => $query->whereIn('project_id', $continuationGroups->keys())
+            ->orWhereIn('project_code', $actionsByCode->keys()))
+        ->with('group.members.student')
+        ->orderByDesc('project_id')
+        ->paginate(15, ['*'], 'history_page');
+
+    $approvedLeaves = \App\Models\Cs403LeaveRequest::where('status', 'approved')
+        ->with(['continuingGroup.project', 'student'])->get()->keyBy('group_id');
+
+    $operationHistories = $splitHistories->concat($approvedLeaves->map(fn ($leave) => (object) [
+        'username_std' => $leave->student?->username_std ?? '—',
+        'action' => $leave->kind,
+        'original_group_id' => $leave->group_id,
+        'new_group_id' => null,
+        'original_project_code' => $leave->project_code,
+        'new_project_code' => null,
+        'reason' => $leave->reason,
+        'processed_by' => $leave->decided_by,
+        'created_at' => ($leave->decided_at ?? $leave->updated_at)->toDateTimeString(),
+    ]))->sortByDesc('created_at');
+
+    $originalProjects->through(function (Project $project) use ($continuationGroups, $actionsByCode, $destinationGroups, $approvedLeaves) {
+        $groups = $continuationGroups->get($project->project_id, collect());
+        $actions = $actionsByCode->get($project->project_code, collect())->unique('username_std')->keyBy('username_std');
+        $members = $project->group->members;
+        $keptOriginalPair = $groups->contains(fn (Group $group) =>
+            $group->status_group !== 'disbanded' && $group->project->parent_project_id
+                && $group->project->continuation_code === $project->project_code);
+        $rows = $members->map(function ($member) use ($actions, $destinationGroups, $groups, $approvedLeaves) {
+            $action = $actions->get($member->username_std);
+            $origin = $action ? $destinationGroups->get($action->new_group_id) : $groups->first(
+                fn (Group $group) => $group->members->contains('username_std', $member->username_std)
+                    || collect($approvedLeaves->get($group->group_id)?->members_before)->contains('code', $member->username_std)
+            );
+            $destination = $origin;
+            while ($destination && ($leave = $approvedLeaves->get($destination->group_id))) {
+                if ((int) $leave->student_id === (int) $member->student?->student_id) {
+                    $currentGroup = $leave->kind === 'leave'
+                        ? $member->student->currentGroup()
+                            ->where('groups.subject_code', 'CS403')
+                            ->where('groups.year', $destination->year)
+                            ->where('groups.semester', $destination->semester)
+                            ->where('groups.status_group', '!=', 'disbanded')
+                            ->with('project')->first()
+                        : null;
+
+                    return [
+                        'member' => $member,
+                        'group_id' => $leave->group_id,
+                        'code' => $leave->project_code,
+                        'status' => $leave->kind === 'withdraw' ? 'ถอนรายวิชา (W)' : 'ออกจากกลุ่ม · ยังเรียน CS403',
+                        'left_group' => true,
+                        'show_current_group' => $leave->kind === 'leave',
+                        'current_group' => $currentGroup,
+                    ];
+                }
+                $destination = $leave->continuingGroup;
+            }
+            if ($destination && $origin !== $destination) {
+                return [
+                    'member' => $member,
+                    'group_id' => $destination->group_id,
+                    'code' => $destination->project?->display_project_code,
+                    'status' => 'ทำหัวข้อเดิมต่อ',
+                ];
+            }
+            if ($action) {
+                $destination = $destinationGroups->get($action->new_group_id);
+                return [
+                    'member' => $member,
+                    'group_id' => $action->new_group_id,
+                    'code' => $destination?->project?->display_project_code ?? $action->new_project_code,
+                    'status' => 'เริ่มหัวข้อใหม่',
+                ];
+            }
+
+            $currentMember = $destination?->members->firstWhere('username_std', $member->username_std);
+            return [
+                'member' => $member,
+                'group_id' => $destination?->group_id,
+                'code' => $destination?->project?->parent_project_id ? $destination->project->display_project_code : null,
+                'status' => match (true) {
+                    !$destination => 'ไม่พบในรายการเปลี่ยนผ่าน CS403',
+                    (bool) $destination->project->parent_project_id => 'ทำหัวข้อเดิมต่อ',
+                    $currentMember->topic2_confirmation_status === 'rejected' => 'ไม่ทำหัวข้อเดิมต่อ · รอผู้ประสานงาน',
+                    $currentMember->topic2_confirmation_status === 'confirmed' => 'ยืนยันทำต่อ · รอดำเนินการ',
+                    default => 'รอนักศึกษาตอบ',
+                },
+            ];
+        });
+
+        return [
+            'project' => $project,
+            'rows' => $rows,
+            'readyGroups' => $groups->filter(fn (Group $group) => $group->canActivateTopic2()),
+            'status' => match (true) {
+                $keptOriginalPair => 'คู่เดิมทำต่อ',
+                $groups->contains(fn (Group $group) => $group->awaitingTopic2Resolution()) => 'รอสรุปการเปลี่ยนผ่าน',
+                default => 'กลุ่มเดิมสิ้นสุดการทำต่อ',
+            },
+        ];
+    });
+
+    $pendingLeaveRequests = auth('web')->user()?->isCoordinator() || auth('web')->user()?->isAdmin()
+        ? \App\Models\Cs403LeaveRequest::where('status', 'pending')->count()
+        : 0;
+
+return view('coordinator.transition-review', compact(
+    'groups',
+    'operationHistories',
+    'originalProjects',
+    'pendingLeaveRequests'
+));
+}
 }

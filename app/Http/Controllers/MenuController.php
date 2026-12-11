@@ -303,6 +303,16 @@ return [
                     'class' => 'info-card',
                     'btn_class' => 'info-btn'
                 ],
+                
+                [
+                'title' => 'พิจารณาการเปลี่ยนผ่าน CS403',
+                'description' => 'ตรวจสอบกลุ่มที่ต้องพิจารณาเข้าสู่ CS403',
+                'icon' => 'bi-arrow-left-right',
+                'url' => route('coordinator.transition-review'),
+                'class' => 'primary-card',
+                'btn_class' => 'primary-btn'
+                ],
+
                 [
                     'title' => 'จัดตารางสอบและกรรมการ',
                     'description' => 'จัดตารางสอบและมอบหมายคณะกรรมการ',

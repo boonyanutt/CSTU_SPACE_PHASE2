@@ -51,7 +51,7 @@
                     $memberText = collect([$m1, $m2])->filter()->map(fn($m) => $m->firstname_std.' '.$m->lastname_std.' '.$m->username_std)->implode(' ');
                 @endphp
                 <tr {!! $rowBg !!}
-                    data-code="{{ strtolower($p->project_code) }}"
+                    data-code="{{ strtolower($p->display_project_code) }}"
                     data-name="{{ strtolower($p->project_name) }}"
                     data-members="{{ strtolower($memberText) }}"
                     data-advisor="{{ strtolower($p->advisorLecturer?->user_code ?? '') }}"
@@ -60,7 +60,7 @@
                     data-has-exam="{{ $edt ? '1' : '0' }}">
                     <td class="text-center text-muted">{{ $no + 1 }}</td>
                     <td>
-                        <code class="small text-primary">{{ $p->project_code }}</code>
+                        <code class="small text-primary">{{ $p->display_project_code }}</code>
                     </td>
                     <td>
                         <div class="fw-semibold" style="font-size:.83rem; line-height:1.35;">

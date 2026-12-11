@@ -12,11 +12,7 @@ class RelationshipWithProjectsSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::statement('SET FOREIGN_KEY_CHECKS=0');
-        DB::table('relationship_with_projects')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1');
-
-        DB::table('relationship_with_projects')->insert([
+        DB::table('relationship_with_projects')->upsert([
             [
                 'id' => 1,
                 'relationship' => 'Advisor',
@@ -45,6 +41,6 @@ class RelationshipWithProjectsSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
-        ]);
+        ], ['id'], ['relationship', 'relationship_abbrev', 'updated_at']);
     }
 }

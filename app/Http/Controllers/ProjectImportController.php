@@ -316,6 +316,14 @@ class ProjectImportController extends Controller
                     'updated_at'     => now(),
                 ]);
 
+            // เชื่อมกลุ่มกับ Project ที่เพิ่งสร้าง
+            DB::table('groups')
+            ->where('group_id', $groupId)
+             ->update([
+             'project_id' => $projectId,
+             'updated_at' => now(),
+            ]);
+
                 // 6. Assign lecturers (only resolved/valid codes)
                 $lecturers = [
                     [$row['resolved_adv'],   1, 1],

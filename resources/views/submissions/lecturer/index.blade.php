@@ -174,7 +174,7 @@
                     @forelse($submissions as $i => $project)
                         <tr>
                             <td class="text-muted small">{{ $i + 1 }}</td>
-                            <td><span class="project-code">{{ $project->project_code }}</span></td>
+                            <td><span class="project-code">{{ $project->display_project_code }}</span></td>
                             <td class="fw-semibold">{{ $project->project_name ?? 'ยังไม่ระบุ' }}</td>
                             <td><code class="small">{{ $project->group->subject_code ?? '-' }}</code></td>
                             <td class="small text-muted">{{ $project->group->year ?? '-' }}/{{ $project->group->semester ?? '-' }}</td>

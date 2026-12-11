@@ -80,7 +80,7 @@
         @endphp
         <tr>
             <td style="text-align:center;">{{ $no+1 }}</td>
-            <td><span class="code">{{ $p->project_code }}</span></td>
+            <td><span class="code">{{ $p->display_project_code }}</span></td>
             <td style="text-align:center;">{{ $p->group->subject_code ?? '' }}</td>
             <td>{{ $p->project_name }}</td>
             <td>

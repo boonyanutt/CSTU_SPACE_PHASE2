@@ -13,6 +13,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupInvitationController;
 use App\Http\Controllers\CoordinatorController;
+use App\Http\Controllers\Cs403LeaveRequestController;
 use App\Http\Controllers\CoordinatorUserController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\SubmissionController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\LecturerSubmissionController;
 use App\Http\Controllers\ExamScheduleController;
 use App\Http\Controllers\SubjectSummaryController;
 use App\Http\Controllers\AdminActivityLogController;
+use App\Http\Controllers\ScheduleExportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -61,6 +63,13 @@ Route::post('refresh-session', [AuthController::class, 'refreshSession'])->name(
 // ======================================
 // Student Routes (Protected by student auth)
 // ======================================
+Route::middleware(['auth:student', 'session.timeout'])->prefix('student/cs403/leave-requests')
+    ->name('student.cs403.leave-requests.')->group(function () {
+        Route::get('/', [Cs403LeaveRequestController::class, 'studentIndex'])->name('index');
+        Route::post('/', [Cs403LeaveRequestController::class, 'store'])->middleware('check.subject.access')->name('store');
+        Route::post('{leaveRequest}/cancel', [Cs403LeaveRequestController::class, 'cancel'])->name('cancel');
+    });
+
 Route::middleware(['auth:student', 'check.subject.access', 'session.timeout'])->group(function () {
     
     // Student Menu/Dashboard
@@ -97,7 +106,6 @@ Route::middleware(['auth:student', 'check.subject.access', 'session.timeout'])->
     // Group Invitation Management Routes
     Route::prefix('invitations')->name('invitations.')->group(function () {
         Route::get('/', [GroupInvitationController::class, 'index'])->name('index');
-        Route::post('/', [GroupInvitationController::class, 'store'])->name('store');
         Route::post('{invitation}/accept', [GroupInvitationController::class, 'accept'])->name('accept');
         Route::post('{invitation}/decline', [GroupInvitationController::class, 'decline'])->name('decline');
         Route::delete('{invitation}/cancel', [GroupInvitationController::class, 'cancel'])->name('cancel');
@@ -130,9 +138,23 @@ Route::middleware('session.timeout')->group(function () {
     // Coordinator Routes
     // ======================================
     Route::prefix('coordinator')->name('coordinator.')->middleware('role:coordinator,admin,staff')->group(function () {
+        Route::middleware(['auth:web', 'role:coordinator,admin'])->prefix('cs403/leave-requests')
+            ->name('cs403.leave-requests.')->group(function () {
+                Route::get('/', [Cs403LeaveRequestController::class, 'coordinatorIndex'])->name('index');
+                Route::post('{leaveRequest}/decision', [Cs403LeaveRequestController::class, 'decide'])->name('decide');
+            });
         Route::get('/', function() { return redirect()->route('coordinator.dashboard'); })->name('menu');
         Route::get('dashboard', [CoordinatorController::class, 'dashboard'])->name('dashboard');
-        
+        Route::get('transition-review', [CoordinatorController::class, 'transitionReview'])->name('transition-review');
+        Route::post('transition-review/{groupId}/activate', [CoordinatorController::class, 'activateConfirmedTopic2'])
+            ->middleware('role:coordinator,admin')->name('transition-review.activate');
+        Route::post('transition-review/{groupId}/split',
+    [CoordinatorController::class, 'splitRejectedMember'])
+    ->name('transition-review.split');
+    // กรณี CS403 มีสมาชิกคนเดียวและปฏิเสธ Project เดิม
+    Route::post('transition-review/{groupId}/restart-solo',
+    [CoordinatorController::class, 'restartSoloProject'])
+    ->name('transition-review.restart-solo');
         // Exam Schedules Management (Full Access for Coordinator & Staff)
         Route::prefix('exam-schedules')->name('exam-schedules.')->middleware('role:staff,coordinator,admin')->group(function () {
             Route::get('/', [ExamScheduleController::class, 'coordinatorExamScheduleIndex'])->name('index');
@@ -173,6 +195,8 @@ Route::middleware('session.timeout')->group(function () {
             Route::get('import/template', [CoordinatorController::class, 'scheduleImportTemplate'])->name('import.template');
             Route::get('{project}/edit', [CoordinatorController::class, 'scheduleEdit'])->name('edit');
             Route::put('{project}', [CoordinatorController::class, 'scheduleUpdate'])->name('update');
+            Route::get('export/all', [ScheduleExportController::class, 'all'])->name('export.all');
+            Route::get('export/lecturer', [ScheduleExportController::class, 'byLecturer'])->name('export.lecturer');
         });
         
         // Evaluation
@@ -182,6 +206,7 @@ Route::middleware('session.timeout')->group(function () {
             Route::get('export-preview', [CoordinatorController::class, 'exportPreview'])->name('export-preview');
             Route::get('export-data', [CoordinatorController::class, 'exportData'])->name('export-data');
             Route::get('{project}/scores', [CoordinatorController::class, 'viewScores'])->name('scores');
+            Route::post('{project}/scores/finalize', [CoordinatorController::class, 'finalizeGrades']) ->name('scores.finalize');
         });
         
         // Submissions Management
@@ -211,6 +236,7 @@ Route::middleware('session.timeout')->group(function () {
         // Menu/Dashboard
         Route::get('/', function() { return view('lecturer.menu'); })->name('menu');
         Route::get('/dashboard', [App\Http\Controllers\LecturerController::class, 'dashboard'])->name('dashboard');
+        Route::get('schedules/export', [ScheduleExportController::class, 'mine'])->name('schedules.export');
         
         // My Projects
         Route::get('/projects', [App\Http\Controllers\LecturerController::class, 'myProjects'])->name('projects.index');
@@ -284,7 +310,7 @@ Route::middleware('session.timeout')->group(function () {
         Route::get('export/all',     [UserManagementController::class, 'exportAll'])->name('exportAll');
         
         // View details
-        Route::get('{user}', [UserManagementController::class, 'show'])->name('show');
+        Route::get('{user}', fn ($user) => redirect()->route('users.edit', $user))->name('show');
     });
 
     // ======================================
@@ -305,11 +331,15 @@ Route::middleware('session.timeout')->group(function () {
         Route::get('export/all', [StudentManagementController::class, 'exportAll'])->name('exportAll');
         // Import จาก Excel ต้นฉบับ (Admin only)
         Route::get('import-excel/form',    [StudentManagementController::class, 'importExcelForm'])->name('importExcelForm');
+        Route::get('import-excel/preview', function () {
+            session()->reflash();
+            return redirect()->route('students.importExcelForm');
+        });
         Route::post('import-excel/preview',[StudentManagementController::class, 'importExcelPreview'])->name('importExcelPreview');
         Route::post('import-excel/confirm',[StudentManagementController::class, 'importExcelConfirm'])->name('importExcelConfirm');
         
         // View details
-        Route::get('{student}', [StudentManagementController::class, 'show'])->name('show');
+        Route::get('{student}', fn ($student) => redirect()->route('students.edit', $student))->name('show');
     });
 
     // ======================================

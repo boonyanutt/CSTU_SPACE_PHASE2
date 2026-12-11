@@ -14,8 +14,10 @@ class Project extends Model
         'parent_project_id',
         'project_name',
         'project_code',
+        'continuation_code',
         'exam_datetime',
         'exam_end_time',
+        'exam_location',  // เพิ่มสถานที่สอบ
         'student_type',
         'status_project',
         'project_type',
@@ -38,6 +40,16 @@ class Project extends Model
     public function group()
     {
         return $this->belongsTo(Group::class, 'group_id', 'group_id');
+    }
+
+    public function getDisplayProjectCodeAttribute(): string
+    {
+        return $this->continuation_code ?? $this->project_code;
+    }
+
+    public function groups()
+    {
+    return $this->hasMany(Group::class, 'project_id', 'project_id');
     }
 
     public function parentProject()

@@ -149,7 +149,7 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-md-8">
-                    <p class="mb-2"><strong>รหัสโครงงาน:</strong> <code class="text-primary fs-5">{{ $project->project_code }}</code></p>
+                    <p class="mb-2"><strong>รหัสโครงงาน:</strong> <code class="text-primary fs-5">{{ $project->display_project_code }}</code></p>
                     <p class="mb-2"><strong>ชื่อโครงงาน:</strong> {{ $project->project_name ?? 'ยังไม่ระบุ' }}</p>
                     <p class="mb-2"><strong>สมาชิก:</strong>
                         @foreach($project->group->members as $member)

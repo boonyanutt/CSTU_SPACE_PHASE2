@@ -12,6 +12,20 @@ class ProjectEvaluation extends Model
     protected $table = 'project_evaluations';
     protected $primaryKey = 'evaluation_id';
 
+    public static function gradeForScore(float $score): string
+    {
+        return match (true) {
+            $score >= 90 => 'A',
+            $score >= 85 => 'B+',
+            $score >= 80 => 'B',
+            $score >= 70 => 'C+',
+            $score >= 60 => 'C',
+            $score >= 55 => 'D+',
+            $score >= 50 => 'D',
+            default => 'F',
+        };
+    }
+
     protected $fillable = [
         'project_id',
         'student_id',

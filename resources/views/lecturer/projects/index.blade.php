@@ -181,7 +181,7 @@
                         @endphp
                         <tr class="proj-row">
                             <td class="text-muted small">{{ $i + 1 }}</td>
-                            <td><code class="small">{{ $project->project_code }}</code></td>
+                            <td><code class="small">{{ $project->display_project_code }}</code></td>
                             <td><span class="badge {{ $roleBadge }} small">{{ $roleLabel }}</span></td>
                             <td>
                                 <div class="fw-semibold lh-sm">{{ $project->project_name ?? 'ยังไม่ระบุ' }}</div>
@@ -192,6 +192,9 @@
                                 @foreach($project->group->members as $member)
                                     <div class="small lh-sm">
                                         <i class="bi bi-person-fill text-muted me-1" style="font-size:.7rem;"></i>{{ $member->student->firstname_std ?? '' }} {{ $member->student->lastname_std ?? '' }}
+                                        @if($project->group->subject_code === 'CS403' && $member->topic2_confirmation_status === 'confirmed' && $member->confirmation_remark)
+                                            <div class="text-muted text-break">รายละเอียดการปรับขอบเขต: {{ $member->confirmation_remark }}</div>
+                                        @endif
                                     </div>
                                 @endforeach
                             </td>

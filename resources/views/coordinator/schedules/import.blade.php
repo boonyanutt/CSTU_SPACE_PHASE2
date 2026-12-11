@@ -39,15 +39,17 @@
                         <div class="csv-preview">
                             <div class="csv-preview-header"><i class="bi bi-file-earmark-text me-1"></i>ตัวอย่าง CSV</div>
                             <div class="csv-preview-body">
-                                <pre>project_code,exam_datetime,advisor_code,committee1_code,committee2_code,committee3_code
-68-1-01_kdc-r1,2025-05-20 09:00,SCH,JDO,SMY,
-68-1-02_abc-r2,2025-05-20 10:00,SCH,KWT,JDO,KMT</pre>
+                                <pre>project_code,exam_datetime,advisor_code,committee1_code,committee2_code,committee3_code,exam_location
+                                    68-2_01_kdc-s1,2026-05-20 13:00,kdc,ssr,wlr,,SC3-401
+                                    68-2_02_kdc-s2,2026-05-18 08:00,kdc,wlr,skn,,SC3-402</pre>
                             </div>
                         </div>
                         <ul class="mb-0 mt-2 small">
                             <li><strong>project_code</strong> — รหัสโครงงานในระบบ (จำเป็น)</li>
                             <li><strong>exam_datetime</strong> — รูปแบบ <code>YYYY-MM-DD HH:MM</code> (จำเป็น)</li>
                             <li><strong>advisor_code / committee*_code</strong> — user_code ของอาจารย์ (ไม่บังคับ ถ้าว่างจะไม่อัปเดต)</li>
+                            <li><strong>exam_location</strong> — สถานที่สอบ เช่น SC3-401 (ไม่บังคับ)</li>
+                            <li><strong>project_id</strong> — ID จากหน้าตารางสอบเมื่อรหัสโครงงานซ้ำ</li>
                         </ul>
                     </div>
 
@@ -61,7 +63,9 @@
                             @error('file')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
-                            <small class="text-muted">ประเภทไฟล์: .csv, .txt (ขนาดไม่เกิน 2MB)</small>
+                            <small class="text-muted">
+                                รองรับไฟล์ CSV หรือ TXT แบบ CSV ขนาดไม่เกิน 5 MB
+                            </small>
                         </div>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">
@@ -170,6 +174,7 @@
                         <th>รหัสโครงงาน</th>
                         <th>ชื่อโครงงาน / สมาชิก</th>
                         <th>วันเวลาสอบ</th>
+                        <th>สถานที่สอบ</th>
                         <th>ที่ปรึกษา</th>
                         <th>กรรมการ 1–3</th>
                         <th>สถานะ</th>
@@ -189,6 +194,16 @@
                                 <span class="text-success fw-semibold">{{ $row['exam_datetime'] }}</span>
                             @else
                                 <span class="text-muted">—</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if(!empty($row['exam_location']))
+                                <span class="badge bg-info text-dark">
+                                    <i class="bi bi-geo-alt me-1"></i>
+                                    {{ $row['exam_location'] }}
+                                </span>
+                            @else
+                                <span class="text-muted">ยังไม่ระบุ</span>
                             @endif
                         </td>
                         <td>

@@ -15,8 +15,9 @@ class StudentController extends Controller
             return redirect()->route('login')->with('error', 'กรุณาเข้าสู่ระบบ');
         }
 
-        // ดึงข้อมูลกลุ่มของ student พร้อม proposal ล่าสุด
-        $myGroup = $student->groups()->with(['members.student', 'latestProposal.lecturer', 'project'])->first();
+        $myGroup = $student->currentGroup()
+            ->with(['members.student', 'latestProposal.lecturer', 'project.advisorLecturer.user', 'project.committeeLecturers.user'])
+            ->first();
         
         // ดึงคำเชิญที่ค้างอยู่
         $pendingInvitations = $student->pendingInvitations()

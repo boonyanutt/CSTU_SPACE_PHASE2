@@ -30,12 +30,16 @@ class AuthController extends Controller
         $username = $request->input('username');
         $password = $request->input('password');
 
+        $apiKey = env('TU_API_KEY');
+        if (!$apiKey) {
+            return $this->checkLoginInDatabase($username, $password);
+        }
+
     // สร้าง HTTP client สำหรับเรียก API
         $client = new Client();
 
         try {
             // เรียก API ภายนอกเพื่อตรวจสอบ (ถ้ามี API_KEY)
-            $apiKey = env('TU_API_KEY');
             $response = $client->post('https://restapi.tu.ac.th/api/v1/auth/Ad/verify', [
                 'json' => [ 'UserName' => $username, 'PassWord' => $password ],
                 'headers' => [ 'Content-Type' => 'application/json', 'Application-Key' => $apiKey ],
