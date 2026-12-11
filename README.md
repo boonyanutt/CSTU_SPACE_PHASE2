@@ -1,145 +1,94 @@
-> สำหรับการติดตั้งใหม่ ให้คัดลอก `.env.docker` ไปเป็น `.env` ที่รากโปรเจกต์ กำหนด `DB_PASSWORD` และ `MYSQL_APP_PASSWORD` เป็นค่าที่สร้างสำหรับเครื่องของตนเอง โดยรันคำสั่ง Compose จากโฟลเดอร์ `docker` หลังเริ่มบริการให้สร้าง `APP_KEY` สำหรับการติดตั้งใหม่ และใช้ `php artisan migrate --seed` เพื่อสร้าง schema และข้อมูลอ้างอิง บัญชีผู้ดูแลต้องจัดเตรียมแยกจากข้อมูลอ้างอิง สำหรับระบบเดิมให้ใช้ค่าเดิมของฐานข้อมูลและ `APP_KEY` ในไฟล์ท้องถิ่นเพื่อรักษาการใช้งานเดิม
->
-> การปิดบริการตามปกติให้ใช้ `docker compose --env-file ../.env down` เพื่อเก็บ volume ฐานข้อมูลไว้
+﻿# CSTU–SPACE Phase 2
 
-# CSTU Space — ระบบจัดการโครงงานนักศึกษา
+ระบบบริหารและประสานงานโครงงานพิเศษของภาควิชาวิทยาการคอมพิวเตอร์ มหาวิทยาลัยธรรมศาสตร์ รองรับรายวิชาโครงงานพิเศษ 1 (CS303) และโครงงานพิเศษ 2 (CS403) ตั้งแต่การจัดกลุ่มและเสนอหัวข้อจนถึงการจัดสอบ ส่งเล่ม และบันทึกผลการประเมิน
 
-> **Branch:** `CSTU-SPACE-dev` — development branch สำหรับฟีเจอร์ใหม่และการทดสอบ
-> **Base branch:** `main` (production)
+Phase 2 พัฒนาต่อจาก Phase 1 เพื่อให้การใช้ข้อมูลระหว่างสองรายวิชาต่อเนื่องกัน นักศึกษาและผู้ประสานงานสามารถตรวจสอบผลการเปลี่ยนผ่านได้ และอาจารย์สามารถจัดการข้อมูลสอบและประเมินผลตามบทบาทที่ได้รับ
 
-**CSTU Space** เป็นระบบจัดการโครงงานพิเศษ (CS303 / CS403) สำหรับภาควิชาวิทยาการคอมพิวเตอร์ รองรับ workflow ตั้งแต่นักศึกษาสร้างกลุ่ม เสนอหัวข้อ ส่งรายงาน จนถึงอาจารย์ประเมินคะแนน
+## ความสามารถของระบบ
 
----
+### งานจาก Phase 1 ที่ใช้งานต่อ
 
-## What's New in This Branch
+- เข้าสู่ระบบด้วยบัญชีมหาวิทยาลัยธรรมศาสตร์ และแสดงเมนูตามบทบาท เช่น นักศึกษา อาจารย์ ผู้ประสานงาน เจ้าหน้าที่ และผู้ดูแลระบบ
+- สร้างกลุ่ม เชิญสมาชิก ตอบรับคำเชิญ เสนอหัวข้อ และพิจารณาข้อเสนอโดยอาจารย์
+- จัดการข้อมูลผู้ใช้ นักศึกษา และรายวิชา รวมถึงตรวจประวัติการใช้งานตามสิทธิ์
+- จัดตารางสอบและกรรมการ ส่งและดาวน์โหลดเล่มรายงาน และกรอกคะแนนประเมินโครงงาน
 
-- **Dynamic Evaluation Criteria** — แยกเกณฑ์การประเมินตาม subject_code (CS303 / CS403) ผ่าน `evaluation_criteria` table
-- **Export รวม PDF** — อาจารย์ export ใบประเมินทุกโครงงานรวมเป็น PDF เล่มเดียว พร้อมแจ้งเตือนโครงงานที่ยังไม่ประเมิน
-- **Quick Edit Modal** — แก้ไขรายวิชาโดยไม่ออกจากหน้า subjects index
-- **Bulk Term Date Edit** — อัปเดตช่วงเวลาทุกวิชาในเทอมพร้อมกันในคลิกเดียว
-- **UI Fixes** — แก้ double eye icon บนหน้า login, จัดหน้า footer ใหม่
+### งานที่ทีมพัฒนาเพิ่มเติมและปรับปรุงใน Phase 2
 
----
+| กระบวนการ | ผลที่ผู้ใช้ตรวจสอบได้ |
+| --- | --- |
+| การบันทึกผล CS303 และนำเข้าข้อมูลนักศึกษา | ผู้ประสานงานตรวจคะแนนรายบุคคลและยืนยันเกรดเมื่อคะแนนครบ ผู้ดูแลระบบนำเข้ารายชื่อจาก Excel ตามปีการศึกษาและภาคเรียน โดยตรวจตัวอย่างก่อนบันทึก การเปลี่ยนผ่านเข้า CS403 ตรวจผล CS303 ขั้นต่ำ C และสถานะการลงทะเบียนเดิม |
+| การเปลี่ยนผ่านและตอบรับรายบุคคล | นักศึกษายืนยันทำหัวข้อเดิมต่อ ระบุรายละเอียดการปรับขอบเขต หรือระบุเหตุผลที่ไม่ทำต่อ เมื่อเลือก “อื่น ๆ” ต้องกรอกรายละเอียด ระบบแสดงสถานะคำตอบของสมาชิกและเชื่อมโครงงาน CS403 กับโครงงานต้นทางตามเงื่อนไข |
+| การเปลี่ยนสมาชิกและหัวข้อโครงงาน | ผู้ประสานงานพิจารณาแยกกลุ่มหรือเริ่มโครงงานใหม่ตามสถานะของสมาชิก นักศึกษาเสนอหัวข้อใหม่ได้หลังจัดกลุ่ม และผู้ประสานงานตรวจประวัติการดำเนินการและรหัสโครงงานที่เกี่ยวข้องได้ |
+| การขอออกจากกลุ่ม CS403 | นักศึกษายื่นหรือยกเลิกคำขอที่รอพิจารณา ผู้ประสานงานอนุมัติหรือปฏิเสธคำขอ และตรวจประวัติผลการพิจารณาได้ |
+| การจัดตารางสอบและ CSV | ตรวจข้อมูลก่อนยืนยันนำเข้า เช่น รูปแบบวันเวลาและรหัสโครงงาน เมื่อรหัสแสดงตรงกับหลายรายการให้ระบุ `project_id` ที่ตรงกับโครงงานนั้น สามารถส่งออกตารางทั้งหมดหรือรายอาจารย์ตามสิทธิ์ และนักศึกษาเปิดดูตารางที่บันทึกแล้วได้ |
+| การส่งเล่มและประเมินผล | นักศึกษาส่งเล่ม PDF ตามเงื่อนไขของโครงงาน ผู้ประสานงานตรวจความครบถ้วนของคะแนนและยืนยันผลรายบุคคลตามรายวิชา |
 
-## Tech Stack
+การยืนยันทำหัวข้อเดิมต่ออาจแสดงรหัสโครงงานเดิมหรือรหัสใหม่ตามผลการจัดกลุ่ม ให้ใช้ `project_id` เมื่อต้องอ้างถึงโครงงานรายการใดรายการหนึ่งโดยเฉพาะ
 
-| Layer | Technology |
-|---|---|
-| Backend | Laravel 12.x / PHP 8.2 |
-| Frontend | Blade + Bootstrap 5 + Vite |
-| Database | MySQL 8.0 |
-| Web Server | Nginx |
-| Container | Docker & Docker Compose |
+## เทคโนโลยีและเวอร์ชัน
 
----
+| ส่วน | เวอร์ชันในชุดส่งมอบ |
+| --- | --- |
+| เว็บและการประมวลผล | Laravel **12.34.0** จาก `composer.lock`, PHP-FPM **8.2** |
+| ฐานข้อมูลและบริการประกอบ | MySQL **8.0**, Redis **7 Alpine**, Nginx **Alpine**, phpMyAdmin |
+| ส่วนติดต่อและการสร้าง assets | Blade, Bootstrap **5.1.3** และ **5.3.0-alpha1** ตามหน้าที่ใช้งาน, Node.js **20 Alpine**, Vite **7.3.3**, Tailwind CSS **4.3.0**, Papa Parse **5.7.0** |
+| การจัดการไฟล์และชุดทดสอบ | PhpSpreadsheet **5.11.0**, PDF Parser **2.13.1**, PHPUnit **11.5.42** |
 
-## Features
+เวอร์ชันแพ็กเกจอ้างอิงจาก `composer.lock` และ `package-lock.json` ส่วนอิมเมจ Docker อ้างอิงจาก `docker/Dockerfile` และ `docker/docker-compose.yml` อิมเมจที่ใช้แท็ก `alpine` หรือ `latest` อาจเปลี่ยนเวอร์ชันย่อยเมื่อดึงใหม่
 
-- **RBAC แบบ Bitmask** — Admin (32768), Coordinator (16384), Lecturer (8192), Staff (4096), Student (2048) บวกรวมกันได้ เช่น Coordinator+Lecturer = 24576
-- **Dual Auth Guard** — `web` guard สำหรับ Staff/Admin/Lecturer, `student` guard สำหรับนักศึกษา
-- **Dynamic Evaluation Criteria** — เกณฑ์คะแนน (labels + max) เปลี่ยนตาม subject_code ผ่าน `EvaluationCriteria` model พร้อม CS303 fallback
-- **Subject-based Access Control** — แต่ละรายวิชา (CS303/CS403) มีช่วงเวลาเปิด-ปิดเป็นอิสระ
-- **Project Lecturers Pivot** — อาจารย์ที่ปรึกษาและกรรมการเก็บใน `project_lecturers` table รองรับ co-advisor
-- **PDF Submission** — นักศึกษา (หัวหน้ากลุ่ม) อัปโหลดรายงาน PDF
-- **XLSX Import/Export** — Coordinator นำเข้า/ส่งออกข้อมูลโครงงานด้วย Excel
+## ติดตั้งด้วย Docker บนเครื่องใหม่
 
----
+ต้องมี Git, Docker และ Docker Compose v2 รวมถึงสิทธิ์เข้าถึง repository ตรวจว่าพอร์ต **80**, **8081** และ **3306** ว่าง ชื่อคอนเทนเนอร์ใน Compose กำหนดไว้ตายตัว หากเครื่องมี CSTU–SPACE อีกชุดกำลังรัน ให้ใช้เครื่องหรือสภาพแวดล้อมแยกสำหรับการติดตั้งนี้
 
-## Project Structure
-
-```
-CSTU_SPACE_PHASE1/
-├── app/
-│   ├── Http/
-│   │   ├── Controllers/        # Admin, Coordinator, Lecturer, Staff, Student
-│   │   └── Middleware/         # CheckSubjectAccess, RedirectIfAuthenticated
-│   ├── Models/                 # Eloquent Models (รวม EvaluationCriteria)
-│   └── Helpers/                # PermissionHelper, SubjectTimingHelper
-├── database/
-│   ├── migrations/             # 5 consolidated + evaluation_criteria migration
-│   └── seeders/                # User, Student, Subject, EvaluationCriteria, Role seeders
-├── resources/views/            # Blade templates (coordinator/lecturer/student/staff/admin)
-├── docker/
-│   ├── docker-compose.yml
-│   ├── Dockerfile
-│   ├── nginx/
-│   ├── php/
-│   └── mysql/
-├── routes/web.php
-└── ER_DIAGRAM.md               # ER Diagram (Mermaid) + คำอธิบาย schema
-```
-
----
-
-## Quick Start (Dev)
-
-### Prerequisites
-- Docker Desktop (running)
-- Git
-
-### 1. Clone & Checkout Dev Branch
+### 1. Clone และสร้างไฟล์ตั้งค่าท้องถิ่น
 
 ```bash
-git clone https://github.com/Phurinat-Musikanon-6509650658/CSTU_SPACE_PHASE1.git
-cd CSTU_SPACE_PHASE1
-git checkout CSTU-SPACE-dev
-
-# Windows
-copy .env.docker .env
-
-# Linux / macOS
-cp .env.docker .env
+git clone --branch main https://github.com/boonyanutt/CSTU_SPACE_PHASE2.git
+cd CSTU_SPACE_PHASE2
 ```
 
-### 2. Install Dependencies
+สำหรับ **การติดตั้งใหม่** ให้คัดลอก `.env.docker` เป็น `.env` ที่รากโปรเจกต์ ใช้ `Copy-Item .env.docker .env` บน PowerShell หรือ `cp .env.docker .env` บน macOS/Linux หากมี `.env` อยู่แล้ว ให้ตรวจและเก็บค่าที่ใช้งานอยู่ก่อนแก้ไข
+
+| ค่าใน `.env` | วิธีตั้งค่า |
+| --- | --- |
+| `APP_URL` | ค่าเริ่มต้นคือ `http://localhost` |
+| `APP_KEY` | สร้างหนึ่งครั้งสำหรับการติดตั้งใหม่ด้วย `php artisan key:generate` ระบบที่ใช้งานอยู่ให้เก็บคีย์เดิม |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT` | ใช้ `mysql`, `db`, `3306` ตามลำดับสำหรับการเชื่อมต่อภายใน Docker |
+| `DB_DATABASE`, `DB_USERNAME` | ใช้ `cstu_space` และ `root` ตาม Compose ที่มากับโครงการ |
+| `DB_PASSWORD` | ตั้งรหัสผ่าน MySQL สำหรับการติดตั้งใหม่ Compose ใช้ค่านี้กับบัญชี root และบริการที่เชื่อมต่อฐาน |
+| `MYSQL_APP_PASSWORD` | กำหนดรหัสผ่านแยกสำหรับบัญชี MySQL `laravel` ที่คอนเทนเนอร์สร้างตอนเริ่มต้น |
+| `REDIS_HOST` | ใช้ `redis` ตามไฟล์ตัวอย่าง ซึ่งตั้ง Redis สำหรับ session, cache และ queue |
+| `TU_API_KEY` | ใช้คีย์ที่ผู้ดูแลแชนแนล TU APIs ของโครงงานอนุญาตผ่านช่องทางส่วนตัว |
+
+ค่ารหัสผ่านใน Compose ใช้ตั้งค่า MySQL ตอนสร้างฐานใน volume ใหม่ หากนำ volume เดิมกลับมาใช้ ให้ใช้ค่า MySQL ที่ตั้งไว้กับ volume นั้น
+
+### 2. เปิดบริการและเตรียมระบบ
+
+รันจากโฟลเดอร์ `docker` คำสั่ง `composer install` ใน `app` จะเตรียม `vendor` ในโฟลเดอร์โปรเจกต์ที่ bind mount อยู่ ส่วน `npm ci` ใช้เวอร์ชันจาก lockfile
 
 ```bash
 cd docker
-docker compose --env-file ../.env run --rm app composer install
-```
-
-### 3. Generate App Key
-
-```bash
-docker compose --env-file ../.env run --rm app php artisan key:generate
-```
-
-### 4. Start Containers
-
-```bash
-docker compose --env-file ../.env up -d
-```
-
-### 5. Run Migrations & Seed
-
-```bash
-# สร้างตารางทั้งหมดและใส่ข้อมูลเริ่มต้น (รวม evaluation_criteria)
+docker compose --env-file ../.env up -d --build db redis app webserver phpmyadmin
+docker compose --env-file ../.env exec app composer install --no-interaction
+docker compose --env-file ../.env exec app php artisan key:generate
+docker compose --env-file ../.env exec app php artisan optimize:clear
 docker compose --env-file ../.env exec app php artisan migrate --seed
-
-# Fix permissions
-docker compose --env-file ../.env exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-docker compose --env-file ../.env exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+docker compose --env-file ../.env run --rm --no-deps node sh -c "npm ci && npm run build"
+docker compose --env-file ../.env up -d queue
+docker compose --env-file ../.env ps
 ```
 
-### 6. เข้าใช้งาน
+ใช้ `key:generate` เฉพาะเมื่อกำลังติดตั้งใหม่และ `APP_KEY` ยังว่าง หาก MySQL ยังเริ่มต้นอยู่ ให้รอจนบริการพร้อมก่อนรัน Migration หากพบปัญหาสิทธิ์เขียน ให้ตรวจว่า PHP ในคอนเทนเนอร์เขียน `storage/` และ `bootstrap/cache/` ได้
 
-| Service | URL |
-|---|---|
-| Web App | http://localhost |
-| phpMyAdmin | http://localhost:8081 |
-| Vite Dev | http://localhost:5173 |
+- เว็บ CSTU–SPACE: [http://localhost](http://localhost)
+- phpMyAdmin: [http://localhost:8081](http://localhost:8081)
 
----
+### 3. เตรียมบัญชีและรายวิชา
 
-## เข้าสู่ระบบด้วยบัญชีมหาวิทยาลัยธรรมศาสตร์
+Seeder มาตรฐานเติมข้อมูลอ้างอิง เช่น บทบาทผู้ใช้ บทบาทในโครงงาน รายวิชา และเกณฑ์การประเมิน ให้ผู้ดูแลจัดเตรียมบัญชีและกำหนดบทบาทตามสิทธิ์ที่ได้รับ จากนั้นตรวจปีการศึกษา ภาคเรียน และช่วงเปิดใช้งานของ CS303/CS403 ให้ตรงกับรอบที่จะใช้
 
-ขอ `TU_API_KEY` จากผู้ดูแลแชนแนลของโครงงานผ่านช่องทางส่วนตัว หากยังระบุผู้ดูแลไม่ได้ ให้ประสานอาจารย์ที่ปรึกษาหรือ [ICT TU](https://ict.tu.ac.th/) สำหรับบริการ Authentication / AD verify ใส่ค่าที่ได้รับใน `.env` ของเครื่อง และให้ผู้ดูแลระบบจัดเตรียมบัญชีและบทบาทในระบบด้วยชื่อผู้ใช้เดียวกับบัญชี TU
-
-หลังตั้งค่า ให้รัน `docker compose --env-file ../.env exec app php artisan optimize:clear` จากโฟลเดอร์ `docker` แล้วทดสอบเข้าระบบด้วยบัญชี TU ของตนเอง หน้าเข้าสู่ระบบอ่านคีย์จาก environment โดยตรง สำหรับการติดตั้งนี้จึงให้คง config cache ว่างไว้
-
-## บัญชีผู้ดูแลสำหรับการติดตั้งใหม่
-
-Seeder มาตรฐานเตรียมบทบาท รายวิชา และเกณฑ์การประเมิน ให้สร้างบัญชีผู้ดูแลในฐานข้อมูลสำหรับพัฒนาด้วย `docker compose --env-file ../.env exec app php artisan tinker` แล้วใช้คำสั่งต่อไปนี้ โดยกำหนดชื่อผู้ใช้ อีเมล และรหัสผ่านของตนเองก่อนรัน
+สำหรับฐานพัฒนาใหม่ สามารถสร้างบัญชีผู้ดูแลในเครื่องผ่าน `docker compose --env-file ../.env exec app php artisan tinker` โดยกำหนดชื่อ อีเมล และรหัสผ่านส่วนตัวก่อนรันตัวอย่างต่อไปนี้
 
 ```php
 App\Models\User::create([
@@ -148,207 +97,35 @@ App\Models\User::create([
     'firstname_user' => 'Local',
     'lastname_user' => 'Administrator',
     'email_user' => 'admin@example.test',
-    'password_user' => Illuminate\Support\Facades\Hash::make('replace-before-running'),
+    'password_user' => Illuminate\Support\Facades\Hash::make('REPLACE_WITH_YOUR_LOCAL_PASSWORD'),
     'role' => 32768,
 ]);
 ```
 
-ตรวจปีการศึกษา ภาคเรียน และช่วงเปิดใช้งานของ CS303 และ CS403 ให้ตรงกับรอบที่จะทดสอบผ่านเมนูจัดการรายวิชา
+## เข้าสู่ระบบด้วยบัญชีมหาวิทยาลัยธรรมศาสตร์
 
+1. ขอ `TU_API_KEY` จากเจ้าของแชนแนลของโครงงาน หากยังหาเจ้าของไม่ได้ ให้ประสานอาจารย์ที่ปรึกษาหรือ [ICT TU](https://ict.tu.ac.th/) สำหรับบริการ Authentication / AD verify
+2. ใส่คีย์ใน `.env` ของเครื่องและรัน `docker compose --env-file ../.env exec app php artisan optimize:clear` จากโฟลเดอร์ `docker` การติดตั้งชุดนี้ควรเว้น config cache ไว้ เพราะหน้าเข้าสู่ระบบอ่านคีย์จาก environment โดยตรง
+3. ให้ผู้ดูแลสร้างหรือเชื่อมระเบียนนักศึกษาหรือบุคลากรในระบบด้วยชื่อผู้ใช้ที่ตรงกับบัญชี TU แล้วกำหนดบทบาท
+4. เปิดหน้าเว็บและกรอกชื่อผู้ใช้กับรหัสผ่าน มธ. ของตนเอง ระบบตรวจบัญชีกับ TU แล้วใช้ระเบียนภายในเพื่อเลือกสิทธิ์และเมนู หากไม่มีระเบียนที่ตรงกัน ให้ติดต่อผู้ดูแลโปรเจกต์เพื่อจัดเตรียมบัญชีก่อน
 
-## Database
+## เปิดหรือหยุดระบบโดยรักษาข้อมูล
 
-### Schema (Migration Files)
+สำหรับเครื่องที่ติดตั้งเสร็จแล้ว ให้รันจากโฟลเดอร์ `docker`
 
-| ไฟล์ | Tables |
-|---|---|
-| `100001_create_core_tables` | user, student, user_role, login_logs, sessions, jobs |
-| `100002_create_group_tables` | groups, group_members, group_invitations |
-| `100003_create_project_tables` | relationship_with_projects, projects, project_proposals, project_evaluations |
-| `100004_create_exam_and_lecturer_tables` | exam_schedule, project_lecturers |
-| `100005_create_subjects_table` | subjects |
-| `2026_05_17_000001_create_evaluation_criteria_table` | evaluation_criteria |
+| การทำงาน | คำสั่ง |
+| --- | --- |
+| เปิดระบบเดิม | `docker compose --env-file ../.env up -d` |
+| ดูสถานะ | `docker compose --env-file ../.env ps` |
+| หยุดชั่วคราว | `docker compose --env-file ../.env stop` |
+| ปิดและนำคอนเทนเนอร์ออก โดยเก็บ volume | `docker compose --env-file ../.env down` |
+| ดูสถานะ Migration | `docker compose --env-file ../.env exec app php artisan migrate:status` |
 
-ดู schema เต็มและ ER Diagram ได้ที่ [ER_DIAGRAM.md](./ER_DIAGRAM.md)
+MySQL เก็บข้อมูลใน named volume `dbdata` ส่วนไฟล์ที่แอปจัดเก็บบนดิสก์อยู่ในโฟลเดอร์ `storage/` ของโปรเจกต์ ควรสำรองฐานข้อมูลและไฟล์แนบก่อนอัปเกรด และใช้ Compose project เดิมเพื่ออ้างถึง volume เดิม หลีกเลี่ยง `down -v`, การลบ volume และ `migrate:fresh` บนฐานที่ต้องเก็บข้อมูล หากอัปเกรดฐานเดิม ให้ตรวจสำเนาฐานก่อนแล้วใช้ `migrate` ตามแผนที่ตกลงกัน
 
-### Migration Commands
+## ค่าลับและข้อมูลส่วนบุคคล
 
-```bash
-cd docker
-
-# Fresh reset (ลบทุก table แล้วสร้างใหม่ + seed)
-docker compose --env-file ../.env exec app php artisan migrate --seed
-
-# รัน migration ใหม่ที่ยังไม่ได้รัน
-docker compose --env-file ../.env exec app php artisan migrate
-
-# ดูสถานะ migration
-docker compose --env-file ../.env exec app php artisan migrate:status
-```
-
-### Seeder Commands
-
-```bash
-cd docker
-
-# รัน seeder ทั้งหมด
-docker compose --env-file ../.env exec app php artisan db:seed
-
-# รัน seeder เฉพาะตัว
-
-docker compose --env-file ../.env exec app php artisan db:seed --class=SubjectSeeder
-docker compose --env-file ../.env exec app php artisan db:seed --class=EvaluationCriteriaSeeder
-```
-
-**Seeder ที่มี:**
-
-| Seeder | ข้อมูลที่ใส่ |
-|---|---|
-| `RelationshipWithProjectsSeeder` | บทบาทอาจารย์ 4 ประเภท (Advisor, Committee, Co-Advisor-Int/Ext) |
-| `UserRoleSeeder` | Role definitions 8 รายการ |
-
-
-| `SubjectSeeder` | CS303 และ CS403 |
-| `EvaluationCriteriaSeeder` | เกณฑ์คะแนนสำหรับ CS303 และ CS403 |
-
----
-
-## Docker Commands
-
-```bash
-cd docker
-
-# Start / Stop / Restart
-docker compose --env-file ../.env up -d
-docker compose --env-file ../.env stop
-docker compose --env-file ../.env restart app
-
-# ดู logs
-docker compose --env-file ../.env logs -f app
-docker compose --env-file ../.env logs -f webserver
-
-# เข้า shell ของ container
-docker compose --env-file ../.env exec app bash
-
-# Stop + ลบ container (เก็บ data volume)
-docker compose --env-file ../.env down
-
-# Stop + ลบทุกอย่างรวม data (⚠️ ข้อมูลหาย)
-
-```
-
----
-
-## Cache & Optimization
-
-```bash
-cd docker
-
-# Clear ทุก cache (ใช้บ่อยระหว่าง dev)
-docker compose --env-file ../.env exec app php artisan optimize:clear
-
-# Cache สำหรับ production
-docker compose --env-file ../.env exec app php artisan view:cache
-```
-
----
-
-## Troubleshooting
-
-### Error 500 / ไม่มี .env
-```bash
-copy .env.docker .env   # Windows
-cp .env.docker .env     # Linux/Mac
-cd docker
-docker compose --env-file ../.env exec app php artisan key:generate
-docker compose --env-file ../.env exec app php artisan optimize:clear
-docker compose --env-file ../.env restart app
-```
-
-### Permission Denied (storage)
-```bash
-cd docker
-docker compose --env-file ../.env exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-docker compose --env-file ../.env exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
-```
-
-### vendor/autoload.php not found
-```bash
-cd docker
-docker compose --env-file ../.env run --rm app composer install
-```
-
-### Database error / ตาราง missing
-```bash
-cd docker
-docker compose --env-file ../.env exec app php artisan migrate --seed
-```
-
-### Port 80 ถูกใช้อยู่
-แก้ `docker/docker-compose.yml` บรรทัด `ports` ของ `webserver`:
-```yaml
-ports:
-  - "8080:80"   # เปลี่ยนเป็น port ที่ว่าง
-```
-
-### Reset ทุกอย่าง (Fresh Install)
-```bash
-cd docker
-
-docker compose --env-file ../.env run --rm app composer install
-docker compose --env-file ../.env up -d
-docker compose --env-file ../.env exec app php artisan migrate --seed
-docker compose --env-file ../.env exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-docker compose --env-file ../.env exec app chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
-```
-
----
-
-## Default Configuration
-
-```env
-# App
-APP_ENV=local
-APP_DEBUG=true
-
-# Database (ตรงกับ docker-compose.yml)
-DB_HOST=db
-DB_PORT=3306
-DB_DATABASE=cstu_space
-DB_USERNAME=root
-DB_PASSWORD=<local-db-password>
-
-# Cache & Session (ไม่ต้องใช้ Redis)
-CACHE_STORE=file
-SESSION_DRIVER=database
-QUEUE_CONNECTION=database
-```
-
----
-
-## Useful Commands
-
-```bash
-cd docker
-
-# Artisan tinker
-docker compose --env-file ../.env exec app php artisan tinker
-
-# ดู routes ทั้งหมด
-docker compose --env-file ../.env exec app php artisan route:list
-
-# Laravel version
-docker compose --env-file ../.env exec app php artisan --version
-
-# เข้า MySQL โดยตรง
-
-```
-
----
-
-## Links
-
-- **Repository**: https://github.com/Phurinat-Musikanon-6509650658/CSTU_SPACE_PHASE1
-- **Dev Branch**: https://github.com/Phurinat-Musikanon-6509650658/CSTU_SPACE_PHASE1/tree/CSTU-SPACE-dev
-- **Laravel Docs**: https://laravel.com/docs/12.x
-- **ER Diagram**: [ER_DIAGRAM.md](./ER_DIAGRAM.md)
+- เก็บ `TU_API_KEY`, `APP_KEY` และรหัสผ่านฐานข้อมูลใน `.env` หรือระบบจัดการค่าลับ ส่งให้เฉพาะผู้ได้รับอนุญาตผ่านช่องทางส่วนตัว
+- ใน Git ให้เก็บไฟล์ตัวอย่างและข้อมูลสมมติ ตรวจ diff ก่อน commit และกันไฟล์ `.env`, ไฟล์รายชื่อนักศึกษาจริง, สำเนาฐานข้อมูล, log และเอกสารที่มีข้อมูลส่วนบุคคลออกจากชุดส่งมอบ
+- หากพบค่าลับใน commit เก่า ให้ประสานเจ้าของค่านั้นก่อนส่งต่อ repository การแก้ไฟล์ใน commit ล่าสุดยังคงค่าที่เคยบันทึกไว้ในประวัติ
+- Compose เปิดพอร์ตเว็บ, MySQL และ phpMyAdmin สำหรับการพัฒนาในเครื่อง ใช้ในสภาพแวดล้อมที่ควบคุมการเข้าถึง และตรวจการตั้งค่าเครือข่ายก่อนนำไปเปิดให้ผู้อื่นเชื่อมต่อ
