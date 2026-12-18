@@ -1,126 +1,21 @@
-> สำหรับการติดตั้งใหม่ ให้คัดลอก `.env.docker` ไปเป็น `.env` ที่รากโปรเจกต์ กำหนด `DB_PASSWORD` และ `MYSQL_APP_PASSWORD` เป็นค่าที่สร้างสำหรับเครื่องของตนเอง โดยรันคำสั่ง Compose จากโฟลเดอร์ `docker` หลังเริ่มบริการให้สร้าง `APP_KEY` สำหรับการติดตั้งใหม่ และใช้ `php artisan migrate --seed` เพื่อสร้าง schema และข้อมูลอ้างอิง บัญชีผู้ดูแลต้องจัดเตรียมแยกจากข้อมูลอ้างอิง สำหรับระบบเดิมให้ใช้ค่าเดิมของฐานข้อมูลและ `APP_KEY` ในไฟล์ท้องถิ่นเพื่อรักษาการใช้งานเดิม
->
-> การปิดบริการตามปกติให้ใช้ `docker compose --env-file ../.env down` เพื่อเก็บ volume ฐานข้อมูลไว้
+# บริการ Docker ของ CSTU–SPACE Phase 2
 
-# Docker Setup for CSTU_SPACE Laravel Application
+ใช้ [คู่มือติดตั้งหลัก](../README.md#ติดตั้งด้วย-docker-บนเครื่องใหม่) สำหรับคำสั่งทั้งหมด ตั้งค่า `.env` ที่รากโปรเจกต์ แล้วรัน `docker compose` จากโฟลเดอร์ `docker/` โดยใช้ `--env-file ../.env`
 
-## Prerequisites
-- Docker Desktop installed on your system
-- Docker Compose v3.8 or higher
+> **ระวังการใช้ฐานเดิมซ้ำ** เมื่อใช้ค่าเริ่มต้น ชื่อ Project คือ `docker` และชื่อ Volume คือ `docker_dbdata` กับ `docker_redisdata` ชื่อคอนเทนเนอร์ `cstu_space_*` กำหนดไว้ตายตัว ให้ [ตรวจทรัพยากรเดิม](../README.md#ตรวจเครื่องก่อนเริ่ม) ก่อนเปิดบริการหรือยืนยัน Migration
 
-## Services Included
-- **app**: Laravel PHP-FPM application
-- **webserver**: Nginx web server
-- **db**: MySQL 8.0 database
-- **phpmyadmin**: Database management interface
-- **redis**: Redis cache and session store
-- **node**: Node.js for Vite development server
-- **queue**: Laravel queue worker
+| บริการ | หน้าที่ | การเข้าถึงจากเครื่อง |
+| --- | --- | --- |
+| `webserver` | Nginx ให้บริการจาก `public/` และส่งคำขอ PHP ไปที่ `app` | [เว็บหลัก](http://localhost) พอร์ต 80 |
+| `app` | PHP-FPM รัน Laravel และใช้รัน Composer กับ Artisan | ผ่าน Nginx |
+| `db` | MySQL เก็บฐานข้อมูลใน `dbdata` | เครื่องที่ติดตั้งใช้ `localhost:3306` ส่วน Laravel และ phpMyAdmin ใช้ `db:3306` ภายใน Compose |
+| `phpmyadmin` | จัดการฐานข้อมูล | [phpMyAdmin](http://localhost:8081) |
+| `redis` | Session, cache และ queue ใช้ volume `redisdata` | ภายในเครือข่าย Compose |
+| `node` | ติดตั้งแพ็กเกจและ Build assets แล้วจบการทำงาน | ไม่มีพอร์ต Vite |
+| `queue` | ประมวลผลงานเบื้องหลัง | ไม่มีพอร์ตเว็บ |
 
-## Quick Start
+การติดตั้งครั้งแรกใช้คำสั่ง Build ในคู่มือหลักซึ่งระบุ `npm ci` แทน `npm install` ที่กำหนดเป็นค่าเริ่มต้นของบริการ `node` เปิด `queue` หลังเตรียม Dependencies และฐานข้อมูลแล้ว
 
-### 1. Clone and Navigate
-```bash
-cd docker
-```
+หลังเปิดบริการ ตรวจ [ผลการติดตั้ง](../README.md#ตรวจสอบผลการติดตั้ง) แล้ว [สร้างบัญชี Admin](../README.md#สร้างผู้ดูแลคนแรก) เพื่อเข้าสู่ระบบภายในโดยไม่ต้องใช้ TU API
 
-### 2. Copy Environment File
-```bash
-cp ../.env.docker ../.env
-```
-
-### 3. Build and Start Services
-```bash
-docker compose --env-file ../.env up -d --build
-```
-
-### 4. Install Dependencies and Setup Laravel
-```bash
-# Enter the app container
-docker compose --env-file ../.env exec app bash
-
-# Inside the container:
-composer install
-php artisan key:generate
-php artisan migrate
-php artisan db:seed
-php artisan storage:link
-```
-
-## Access Points
-- **Laravel Application**: http://localhost:8080
-- **phpMyAdmin**: http://localhost:8081
-- **Vite Dev Server**: http://localhost:5173
-
-## Useful Commands
-
-### Start Services
-```bash
-docker compose --env-file ../.env up -d
-```
-
-### Stop Services
-```bash
-docker compose --env-file ../.env down
-```
-
-### View Logs
-```bash
-docker compose --env-file ../.env logs -f app
-docker compose --env-file ../.env logs -f webserver
-docker compose --env-file ../.env logs -f db
-```
-
-### Execute Commands in App Container
-```bash
-docker compose --env-file ../.env exec app php artisan migrate
-docker compose --env-file ../.env exec app php artisan tinker
-docker compose --env-file ../.env exec app composer install
-```
-
-### Database Access
-```bash
-# Access MySQL directly
-
-```
-
-#
-## Database Configuration
-- **Host**: db (internal) / localhost (external)
-- **Port**: 3306
-- **Database**: cstu_space
-- **Username**: root
-- **Password**: ใช้ค่าที่กำหนดในไฟล์ `.env` ของเครื่อง
-
-## Development Workflow
-
-### Frontend Development
-The Node.js service automatically runs `npm run dev` and serves Vite on port 5173. Your assets will be hot-reloaded during development.
-
-### Backend Development
-The app container mounts your local files, so changes are reflected immediately. No need to rebuild the container for code changes.
-
-### Queue Processing
-The queue worker runs automatically and processes jobs from the Redis queue.
-
-## Troubleshooting
-
-### Permission Issues
-```bash
-sudo chown -R $USER:$USER .
-docker compose --env-file ../.env exec app chown -R www-data:www-data storage bootstrap/cache
-```
-
-### Clear Laravel Caches
-```bash
-docker compose --env-file ../.env exec app php artisan config:clear
-docker compose --env-file ../.env exec app php artisan cache:clear
-docker compose --env-file ../.env exec app php artisan view:clear
-```
-
-### Rebuild Containers
-```bash
-docker compose --env-file ../.env down
-docker compose --env-file ../.env build --no-cache
-docker compose --env-file ../.env up -d
-```
+หากพบคำเตือน MySQL ข้าม `my.cnf` หรือ npm รายงานช่องโหว่ ให้ดู [ผลการทดลองและคำเตือน](../README.md#ผลการทดลองติดตั้งและคำเตือน) สำหรับปัญหาอื่นให้ดู [วิธีแก้ปัญหา](../README.md#วิธีแก้ปัญหาเบื้องต้น) และ [วิธีหยุดระบบโดยเก็บข้อมูล](../README.md#เปิดหรือหยุดระบบโดยรักษาข้อมูล) อย่าลบ Volume เพื่อแก้ปัญหาการเชื่อมต่อ
